@@ -3,17 +3,17 @@
 
   # YouTube Native Speed
 
-  **Unlock YouTube's native Premium-style playback speed panel beyond 2x — for Firefox, Zen, Floorp, Chrome, Edge, Brave, and Opera.**
+  **Unlock YouTube's native Premium-style playback speed panel beyond 2x — for Firefox, Zen, Floorp, LibreWolf, Chrome, Edge, Brave, Opera, and Vivaldi.**
 
   [![Release](https://img.shields.io/github/v/release/marodriguezd/youtube-native-speed?style=flat-square)](https://github.com/marodriguezd/youtube-native-speed/releases)
-  [![Firefox / Zen / Floorp](https://img.shields.io/badge/Firefox_%2F_Zen_%2F_Floorp-MV2-FF7139?style=flat-square&logo=firefox-browser&logoColor=white)](#firefox-zen-browser-floorp-librewolf)
-  [![Chrome / Edge / Brave / Opera](https://img.shields.io/badge/Chrome_%2F_Edge_%2F_Brave_%2F_Opera-MV3-4285F4?style=flat-square&logo=google-chrome&logoColor=white)](#chrome-edge-brave-opera-vivaldi)
+  [![Firefox & Gecko](https://img.shields.io/badge/Firefox_%2F_Zen_%2F_Floorp-MV2-FF7139?style=flat-square&logo=firefox-browser&logoColor=white)](#firefox--gecko-browsers-zen-floorp-librewolf-waterfox)
+  [![Chrome & Chromium](https://img.shields.io/badge/Chrome_%2F_Edge_%2F_Brave_%2F_Opera-MV3-4285F4?style=flat-square&logo=google-chrome&logoColor=white)](#chrome--chromium-browsers-edge-brave-opera-vivaldi-arc)
   [![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-2ea44f?style=flat-square)](#development)
   [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
   [Features](#features) · [Why Native Speed](#why-youtube-native-speed) · [Installation](#installation) · [Controls & Settings](#controls--settings) · [Development](#development)
 
-  *Leer en español: [README.es.md](README.es.md)*
+  **English** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) · [简体中文](README.zh-CN.md)
 </div>
 
 <p align="center">
@@ -22,55 +22,59 @@
 
 ## Why YouTube Native Speed
 
-Most speed extensions inject floating badges or extra toolbars on top of the video. YouTube already ships a great playback speed slider — it just caps free accounts at `2.00x` and puts a `[P] 3.0` Premium upsell button in the way.
+Most playback speed extensions inject floating overlays or extra toolbars on top of the video. YouTube already ships a clean speed slider inside its settings menu — it simply caps free accounts at `2.00x` and places a `[P] 3.0` Premium upsell button in the way.
 
 **YouTube Native Speed** upgrades YouTube's own **Playback speed** panel in place:
 
-- **Looks and feels 100% native** — reuses YouTube's dark-glass panel styling, white progress slider (styled for both Gecko and Blink/WebKit), `−` / `+` increment buttons, and pill presets without covering the video.
-- **No 2x cap, no upsell prompts** — defaults to `0.25x – 4.00x` (like YouTube Premium) and scales up to `16.00x` via settings or direct typing.
-- **Native builds for both engines** — ships a **Manifest V2** `.xpi` for Gecko browsers (so YouTube permissions are granted immediately on install without manual host approval) and a **Manifest V3** `.zip` for Chromium browsers, with zero dependencies, no background worker, and no telemetry.
+- **100% native look and feel** — reuses YouTube's dark-glass panel styling, white progress slider (styled identically for both Gecko and Blink/WebKit), `−` / `+` buttons, and pill presets without obscuring the video.
+- **No 2x cap, no Premium upsell** — defaults to `0.25x – 4.00x` (matching YouTube Premium) and scales smoothly up to `16.00x` via settings or direct inline typing.
+- **Dedicated builds for both browser engines** — ships a **Manifest V2** `.xpi` for Gecko browsers (granting YouTube host access immediately on install with no manual host approval) and a **Manifest V3** `.zip` for Chromium browsers, with zero dependencies, no background worker, and no telemetry.
 
 ## Features
 
-- **Native panel upgrade** — unlocks `.ytp-variable-speed-panel-content` (and falls back cleanly to YouTube's classic speed menu and slider).
-- **Direct inline speed editing** — click the large speed readout (`2.00x`) to type any exact rate (`2.35`, `3,5`, `6`, `10`…) and press `Enter`; video hotkeys are isolated while typing.
+- **Native panel upgrade** — unlocks `.ytp-variable-speed-panel-content` and falls back cleanly to YouTube's classic speed menu and slider.
+- **Direct inline speed editing** — click the centered speed readout (`2.00x`) to type any exact rate (`2.35`, `3,5`, `6`, `10`…) and press `Enter`; YouTube's keyboard hotkeys are isolated while typing.
 - **Precision controls** — `0.05x` default step via slider, `−` / `+` buttons (with hold-to-repeat), or mouse wheel scroll over the panel.
-- **Custom preset chips** — defaults to `1.0` (*Normal*), `1.25`, `1.5`, `2.0`, `3.0`, `4.0` in a single row; customize up to 8 chips from the toolbar popup.
-- **Unlocked native shortcuts** — `Shift + >` / `Shift + <` (and `<` / `>` on Spanish ISO keyboards) step past `2x` with a native-style player bezel readout.
-- **Resilient across YouTube SPA & ads** — remembers your chosen speed across videos and reloads, updates the main settings menu row (`Playback speed`), pauses enforcement during ads and restores your speed afterward, and respects hold-to-2x (*Speedmaster*).
+- **Customizable preset chips** — defaults to `1.0` (*Normal*), `1.25`, `1.5`, `2.0`, `3.0`, `4.0` in a single row; configure up to 8 presets from the toolbar popup.
+- **Unlocked keyboard shortcuts** — `Shift + >` / `Shift + <` (as well as `>` / `<` on ISO layouts) step past `2x` with a native-style player bezel indicator.
+- **Resilient across YouTube SPA & ads** — remembers your chosen speed across videos and reloads, keeps the main settings menu row (`Playback speed`) in sync, pauses enforcement during ads and restores your speed afterward, and respects hold-to-2x (*Speedmaster*).
 - **Works everywhere YouTube plays** — `youtube.com`, `m.youtube.com`, Shorts, live streams, and `youtube-nocookie.com` embeds.
 
 > [!NOTE]
-> **Audio behavior above 4x (Gecko vs Chromium):** Chromium browsers (Chrome, Edge, Brave, Opera) keep audio playing across `0.10x – 16.00x`. Gecko browsers (Firefox, Zen, Floorp, LibreWolf) automatically mute HTML5 audio outside `0.25x – 4.00x`; on Gecko, YouTube Native Speed still lets you go up to `16.00x` and displays a subtle muted-speaker indicator when outside the audible range.
+> **Audio behavior above 4x (Gecko vs. Chromium):** Chromium-based browsers (Chrome, Edge, Brave, Opera, Vivaldi) keep audio audible across `0.10x – 16.00x`. Gecko-based browsers (Firefox, Zen, Floorp, LibreWolf) automatically mute HTML5 audio outside `0.25x – 4.00x`; on Gecko, YouTube Native Speed still lets you go up to `16.00x` and shows a subtle muted-speaker badge whenever you leave the audible range.
 
 ## Installation
 
-### Chrome, Edge, Brave, Opera, Vivaldi
+Download the package for your browser engine from the [latest GitHub Release](https://github.com/marodriguezd/youtube-native-speed/releases/latest) (or build both locally with `./scripts/build.sh`).
 
-1. Download `yt-native-speed-chromium.zip` from the [latest GitHub Release](https://github.com/marodriguezd/youtube-native-speed/releases/latest) and extract it to a permanent folder (or build locally with `./scripts/build.sh chromium` and use `dist/chromium`).
+### Chrome & Chromium Browsers (Edge, Brave, Opera, Vivaldi, Arc)
+
+1. Download **`yt-native-speed-chromium.zip`** from the latest release and extract it to a permanent folder (do not delete the folder after loading).
 2. Open your browser's extensions page:
-   - **Chrome / Vivaldi:** `chrome://extensions`
-   - **Edge:** `edge://extensions`
+   - **Chrome / Chromium:** `chrome://extensions`
+   - **Microsoft Edge:** `edge://extensions`
    - **Brave:** `brave://extensions`
    - **Opera:** `opera://extensions`
-3. Enable **Developer mode**.
-4. Click **Load unpacked** and select the extracted folder (containing `manifest.json`).
+   - **Vivaldi:** `vivaldi://extensions`
+   - **Arc:** `arc://extensions`
+3. Enable **Developer mode** (top-right or left sidebar depending on the browser).
+4. Click **Load unpacked** and select the extracted folder containing `manifest.json` (or `dist/chromium` if built locally).
 5. Reload any open YouTube tab and open the player gear → **Playback speed**.
 
-### Firefox, Zen Browser, Floorp, LibreWolf
+### Firefox & Gecko Browsers (Zen, Floorp, LibreWolf, Waterfox)
 
 #### Zen Browser, Floorp, LibreWolf, Waterfox, Firefox Developer / Nightly (permanent local install)
 
-These Gecko builds respect `xpinstall.signatures.required = false` for permanent unsigned `.xpi` installation:
+These Gecko-based browsers support permanent installation of unsigned `.xpi` packages via `about:config`:
 
 1. Open `about:config`, search for `xpinstall.signatures.required`, and set it to **`false`** *(one-time setup)*.
-2. Download `yt-native-speed-firefox.xpi` from the [latest GitHub Release](https://github.com/marodriguezd/youtube-native-speed/releases/latest) (or build locally with `./scripts/build.sh firefox`).
-3. Drag and drop the `.xpi` file onto a browser tab (or open `about:addons` → gear icon → **Install Add-on From File…**) and click **Add**.
+2. Download **`yt-native-speed-firefox.xpi`** from the latest release (or build it locally with `./scripts/build.sh firefox`).
+3. Drag and drop the `.xpi` file onto a browser tab — or open `about:addons` → gear icon → **Install Add-on From File…** — and click **Add**.
 4. Reload any open YouTube tab and open the player gear → **Playback speed**.
 
 #### Standard Firefox Release
 
-Stock Firefox Release requires Mozilla-signed add-ons for permanent installation:
+Stock Firefox Release enforces Mozilla add-on signing for permanent installations:
 
 - **Temporary load (testing / development):** open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → select [`manifest.json`](manifest.json).
 - **Permanent personal install (unlisted):** sign locally for free via Mozilla Add-ons Developer Hub without publishing publicly:
@@ -84,12 +88,12 @@ Stock Firefox Release requires Mozilla-signed add-ons for permanent installation
 | Action | How |
 | :--- | :--- |
 | Adjust speed smoothly | Drag the native slider, click/hold `−` or `+`, or scroll the mouse wheel over the panel |
-| Type any exact speed (`0.10x – 16.00x`) | Click the centered speed readout (e.g., `2.00x`), type a value (`.` or `,`), press `Enter` |
-| Step speed via keyboard | `Shift + >` / `Shift + <` (also `>` / `<` on `es` keyboards) |
-| Configure max speed, step, presets, or toggles | Click the **YouTube Native Speed** icon in the browser toolbar |
+| Enter any exact speed (`0.10x – 16.00x`) | Click the centered speed readout (e.g., `2.00x`), type a number (`.` or `,`), press `Enter` |
+| Step speed via keyboard | `Shift + >` / `Shift + <` (also `>` / `<` on ISO keyboards) |
+| Customize max speed, step, presets, or toggles | Click the **YouTube Native Speed** icon in the browser toolbar |
 
 > [!TIP]
-> If you type a rate higher than your configured slider maximum (for example `5.5` while the slider max is `4.0`), the slider temporarily expands to `5.5` so you can still fine-tune it immediately.
+> If you type a speed higher than your configured slider maximum (for example `5.5` while the slider max is `4.0`), the slider dynamically expands to `5.5` so you can fine-tune it right away.
 
 ## Project Structure
 
@@ -97,12 +101,12 @@ Stock Firefox Release requires Mozilla-signed add-ons for permanent installation
 .
 ├── manifest.json            # Synced Firefox MV2 manifest (for quick about:debugging loads)
 ├── manifests/
-│   ├── firefox.json         # Gecko MV2 manifest (Firefox, Zen, Floorp, LibreWolf)
-│   └── chromium.json        # Chromium MV3 manifest (Chrome, Edge, Brave, Opera, Vivaldi)
+│   ├── firefox.json         # Gecko MV2 manifest (Firefox, Zen, Floorp, LibreWolf, Waterfox)
+│   └── chromium.json        # Chromium MV3 manifest (Chrome, Edge, Brave, Opera, Vivaldi, Arc)
 ├── icons/                   # SVG source and 16/32/48/96/128px PNG icons
 ├── src/
 │   ├── shared.js            # Defaults, parsing, clamping, engine detection, storage helpers
-│   ├── content.js           # Native panel takeover, shortcuts, SPA/ad/Speedmaster logic
+│   ├── content.js           # Native panel upgrade, shortcuts, SPA/ad/Speedmaster handling
 │   └── content.css          # Native YouTube dark-glass panel & bezel styling (Gecko + WebKit)
 ├── popup/                   # Toolbar popup for live speed control and settings
 ├── scripts/build.sh         # Builds dist/yt-native-speed-firefox.xpi & dist/yt-native-speed-chromium.zip
@@ -111,7 +115,7 @@ Stock Firefox Release requires Mozilla-signed add-ons for permanent installation
 
 ## Development
 
-Requires **Node.js** (for tests) and **`zip`** (to package `.xpi` / `.zip`). No `npm install` needed.
+Requires **Node.js** (to run tests) and **`zip`** (to package `.xpi` / `.zip`). No `npm install` needed.
 
 ```bash
 # Syntax check + unit & simulated DOM tests (Gecko + Chromium)
