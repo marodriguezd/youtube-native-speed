@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Native Speed",
-  "version": "1.1.0",
-  "description": "Desbloquea y amplía el panel nativo de velocidad de YouTube (estilo Premium) sin límite de 2x, con edición directa y presets configurables.",
+  "name": "Native Speed for YouTube",
+  "version": "1.2.0",
+  "description": "Unlock YouTube's native playback speed slider beyond 2x with inline editing, custom presets, and unlocked shortcuts.",
+  "homepage_url": "https://github.com/marodriguezd/youtube-native-speed",
   "minimum_chrome_version": "109",
   "icons": {
     "16": "icons/icon-16.png",
@@ -16,7 +17,7 @@
     "activeTab"
   ],
   "action": {
-    "default_title": "YouTube Native Speed",
+    "default_title": "Native Speed for YouTube",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

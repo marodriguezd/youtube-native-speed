@@ -18,6 +18,15 @@ function validateManifest(relPath, expectedMv) {
 
   if (expectedMv === 2) {
     assert.ok(manifest.browser_specific_settings?.gecko?.id, `${relPath} missing Gecko ID`);
+    assert.ok(
+      !manifest.browser_specific_settings.gecko.id.endsWith(".local"),
+      `${relPath} Gecko ID should use a store-valid domain`
+    );
+    assert.deepEqual(
+      manifest.browser_specific_settings?.gecko?.data_collection_permissions?.required,
+      ["none"],
+      `${relPath} missing AMO data_collection_permissions.required: ["none"]`
+    );
   } else {
     assert.equal(
       manifest.browser_specific_settings,
@@ -26,6 +35,10 @@ function validateManifest(relPath, expectedMv) {
     );
     assert.ok(manifest.minimum_chrome_version, `${relPath} missing minimum_chrome_version`);
   }
+
+  assert.ok(manifest.homepage_url, `${relPath} missing homepage_url`);
+  assert.ok(manifest.description.length <= 132, `${relPath} description exceeds 132-char store limit`);
+  assert.ok(!manifest.name.startsWith("YouTube"), `${relPath} name should not start with YouTube trademark`);
 
   const referencedFiles = [
     ...Object.values(manifest.icons || {}),
@@ -46,6 +59,12 @@ const chromiumManifest = validateManifest("manifests/chromium.json", 3);
 
 assert.equal(rootManifest.version, firefoxManifest.version, "root and firefox manifest versions must match");
 assert.equal(firefoxManifest.version, chromiumManifest.version, "firefox and chromium manifest versions must match");
+
+// Ensure zero innerHTML usage in extension JS (AMO addons-linter compliance)
+for (const jsRel of ["src/shared.js", "src/content.js", "popup/popup.js"]) {
+  const src = fs.readFileSync(path.join(rootDir, jsRel), "utf8");
+  assert.ok(!src.includes("innerHTML"), `${jsRel} must not use innerHTML`);
+}
 
 // Validate cross-browser slider CSS rules (both Gecko and WebKit/Blink)
 for (const cssRel of ["src/content.css", "popup/popup.css"]) {
@@ -395,6 +414,9 @@ async function runDomSuite(engine) {
     documentElement: { lang: "es-ES" },
     body: docBody,
     createElement(tag) {
+      return new MiniEl(tag);
+    },
+    createElementNS(_ns, tag) {
       return new MiniEl(tag);
     },
     getElementById(id) {

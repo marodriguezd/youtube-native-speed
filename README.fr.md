@@ -9,7 +9,7 @@
   [![Firefox et Gecko](https://img.shields.io/badge/Firefox_%2F_Zen_%2F_Floorp-MV2-FF7139?style=flat-square&logo=firefox-browser&logoColor=white)](#firefox-et-navigateurs-gecko-zen-floorp-librewolf-waterfox)
   [![Chrome et Chromium](https://img.shields.io/badge/Chrome_%2F_Edge_%2F_Brave_%2F_Opera-MV3-4285F4?style=flat-square&logo=google-chrome&logoColor=white)](#chrome-et-navigateurs-chromium-edge-brave-opera-vivaldi-arc)
   [![Zéro dépendance](https://img.shields.io/badge/d%C3%A9pendances-z%C3%A9ro-2ea44f?style=flat-square)](#développement)
-  [![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat-square)](LICENSE)
+  [![Licence : GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue?style=flat-square)](LICENSE)
 
   [Fonctionnalités](#fonctionnalités) · [Pourquoi Native Speed](#pourquoi-youtube-native-speed) · [Installation](#installation) · [Contrôles et réglages](#contrôles-et-réglages) · [Développement](#développement)
 

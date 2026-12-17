@@ -9,7 +9,7 @@
   [![Firefox / Gecko](https://img.shields.io/badge/Firefox_%2F_Zen_%2F_Floorp-MV2-FF7139?style=flat-square&logo=firefox-browser&logoColor=white)](#firefox-及-gecko-内核浏览器zenfloorplibrewolfwaterfox)
   [![Chrome / Chromium](https://img.shields.io/badge/Chrome_%2F_Edge_%2F_Brave_%2F_Opera-MV3-4285F4?style=flat-square&logo=google-chrome&logoColor=white)](#chrome-及-chromium-内核浏览器edgebraveoperavivaldiarc)
   [![零依赖](https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E9%9B%B6%E4%BE%9D%E8%B5%96-2ea44f?style=flat-square)](#本地开发)
-  [![许可证: MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-blue?style=flat-square)](LICENSE)
+  [![许可证: GPL-3.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-GPL--3.0-blue?style=flat-square)](LICENSE)
 
   [主要特性](#主要特性) · [为什么选择它](#为什么选择-youtube-native-speed) · [安装指南](#安装指南) · [操作与设置](#操作与设置) · [本地开发](#本地开发)
 
