@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Native Speed</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <img src="../icons/icon-48.png" alt="" class="brand-icon" width="22" height="22">
+      <div>
+        <h1>Native Speed</h1>
+        <p class="subtitle">Panel nativo de YouTube sin límite</p>
+      </div>
+    </div>
+    <label class="switch" title="Activar o desactivar extensión">
+      <input type="checkbox" id="enabledToggle" checked>
+      <span class="switch-track"></span>
+    </label>
+  </header>
+
+  <main class="content">
+    <section class="card live-card" id="liveSection">
+      <div class="live-top">
+        <span class="section-label">Vídeo actual</span>
+        <span class="mute-pill" id="liveMutePill" hidden title="Firefox/Zen silencia el audio fuera de 0.25x – 4.00x">Sin audio (&gt;4x / &lt;0.25x)</span>
+      </div>
+
+      <div id="liveControls" hidden>
+        <div class="live-rate-row">
+          <input
+            type="text"
+            inputmode="decimal"
+            id="liveRateInput"
+            class="live-rate-input"
+            aria-label="Velocidad actual"
+            value="1.00x"
+          >
+        </div>
+
+        <div class="live-slider-row">
+          <button type="button" class="pill-btn icon-btn" id="liveDecBtn" aria-label="Reducir velocidad">−</button>
+          <input type="range" id="liveSlider" class="range-input" min="0.25" max="4" step="0.05" value="1">
+          <button type="button" class="pill-btn icon-btn" id="liveIncBtn" aria-label="Aumentar velocidad">+</button>
+        </div>
+
+        <div class="chips-grid" id="liveChips"></div>
+      </div>
+
+      <p class="empty-hint" id="noVideoHint">
+        Abre un vídeo de YouTube para ajustar la velocidad desde aquí, o usa directamente el engranaje nativo del reproductor.
+      </p>
+    </section>
+
+    <section class="card settings-card">
+      <div class="section-label">Panel nativo</div>
+
+      <div class="field-row">
+        <label for="maxSpeedInput">Máximo del slider</label>
+        <div class="max-speed-controls">
+          <input type="number" id="maxSpeedInput" class="num-input" min="2" max="16" step="0.5" value="4">
+          <div class="mini-pills" id="maxSpeedQuick">
+            <button type="button" class="mini-pill" data-max="4">4x</button>
+            <button type="button" class="mini-pill" data-max="6">6x</button>
+            <button type="button" class="mini-pill" data-max="10">10x</button>
+            <button type="button" class="mini-pill" data-max="16">16x</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <label for="stepSelect">Paso (− / + y slider)</label>
+        <select id="stepSelect" class="select-input">
+          <option value="0.05">0.05x (nativo)</option>
+          <option value="0.1">0.10x</option>
+          <option value="0.25">0.25x</option>
+        </select>
+      </div>
+
+      <div class="field-col">
+        <label for="presetsInput">Botones rápidos (hasta 8 valores)</label>
+        <input
+          type="text"
+          id="presetsInput"
+          class="text-input"
+          placeholder="1, 1.25, 1.5, 2, 3, 4"
+          autocomplete="off"
+          spellcheck="false"
+        >
+      </div>
+
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <span>Recordar velocidad entre vídeos</span>
+          <span class="switch small">
+            <input type="checkbox" id="rememberToggle" checked>
+            <span class="switch-track"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row">
+          <span>Atajos <kbd>Shift</kbd>+<kbd>&gt;</kbd> / <kbd>&lt;</kbd> sin límite 2x</span>
+          <span class="switch small">
+            <input type="checkbox" id="shortcutsToggle" checked>
+            <span class="switch-track"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row">
+          <span>Rueda del ratón sobre el panel</span>
+          <span class="switch small">
+            <input type="checkbox" id="wheelToggle" checked>
+            <span class="switch-track"></span>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <p class="tip">
+      Consejo: en el menú de velocidad de YouTube, haz clic sobre el número (p. ej. <strong>2.00x</strong>) para escribir cualquier velocidad exacta.
+    </p>
+  </main>
+
+  <footer class="footer">
+    <button type="button" class="reset-btn" id="resetBtn">Restaurar valores</button>
+    <span class="status-text" id="statusText" aria-live="polite"></span>
+  </footer>
+
+  <script src="../src/shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

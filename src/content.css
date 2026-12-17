@@ -1,0 +1,255 @@
+/* YouTube Native Speed — styles aligned with YouTube's native variable speed panel */
+
+[data-ytns-hidden="true"] {
+  display: none !important;
+}
+
+.ytns-native-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+.ytp-panel-menu > .ytns-native-root {
+  padding: 20px 16px 16px;
+}
+
+.ytns-native-root.ytns-compact {
+  padding: 12px 14px 10px;
+}
+
+.ytns-native-root.ytns-compact .ytp-speed-display-container {
+  margin-bottom: 14px;
+}
+
+.ytns-native-root.ytns-compact .ytp-variable-speed-panel-slider-container {
+  margin-bottom: 14px;
+}
+
+/* Editable centerpiece speed display */
+.ytns-native-root .ytp-speed-display-container {
+  margin-bottom: 18px;
+}
+
+.ytns-display-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+}
+
+.ytns-speed-button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 22px;
+  padding: 3px 10px;
+  border-radius: 14px;
+  cursor: text;
+  transition: background-color 0.15s cubic-bezier(0.05, 0, 0, 1);
+  font-variant-numeric: tabular-nums;
+}
+
+.ytns-speed-button:hover,
+.ytns-speed-button:focus-visible {
+  background-color: rgba(255, 255, 255, 0.14);
+  outline: none;
+}
+
+.ytns-speed-input {
+  display: none;
+  width: 84px;
+  height: 28px;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 22px;
+  text-align: center;
+  outline: none;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+
+.ytns-speed-input:focus {
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.ytns-display-wrap.ytns-editing .ytns-speed-button {
+  display: none;
+}
+
+.ytns-display-wrap.ytns-editing .ytns-speed-input {
+  display: inline-block;
+}
+
+.ytns-mute-hint {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: help;
+}
+
+.ytns-mute-hint.ytns-visible {
+  display: inline-flex;
+}
+
+.ytns-mute-hint svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+
+/* Native slider consistency in Firefox / Zen */
+.ytns-native-root .ytp-variable-speed-panel-slider-container {
+  align-items: center;
+}
+
+.ytns-native-root .ytp-variable-speed-panel-slider-container .ytp-variable-speed-panel-button {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.ytns-native-root .ytp-input-slider-section {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ytns-slider.ytp-input-slider {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ytns-slider.ytp-input-slider::-moz-range-track {
+  background: linear-gradient(
+    to right,
+    #fff 0,
+    #fff var(--yt-slider-shape-gradient-percent, 0%),
+    rgba(255, 255, 255, 0.25) var(--yt-slider-shape-gradient-percent, 0%),
+    rgba(255, 255, 255, 0.25) 100%
+  );
+  height: 4px;
+  border-radius: 12px;
+  border: none;
+}
+
+.ytns-slider.ytp-input-slider::-moz-range-thumb {
+  background: #fff;
+  border: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease;
+}
+
+.ytns-slider.ytp-input-slider:hover::-moz-range-thumb,
+.ytns-slider.ytp-input-slider:active::-moz-range-thumb {
+  transform: scale(1.12);
+}
+
+/* Preset chips — identical native pill look, fits up to 6 cleanly in one row */
+.ytns-chips.ytp-variable-speed-panel-chips {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.ytns-chips.ytns-chips-wrap {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: 8px;
+}
+
+.ytns-chips .ytp-variable-speed-panel-preset-button-wrapper {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ytns-chips.ytns-chips-wrap .ytp-variable-speed-panel-preset-button-wrapper {
+  flex: 0 0 calc((100% - 18px) / 4);
+}
+
+.ytns-chips .ytp-variable-speed-panel-button {
+  width: 100%;
+  min-width: 38px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ytns-chips .ytp-variable-speed-panel-button.ytns-chip-active {
+  background-color: #f1f1f1;
+  color: #0f0f0f;
+  font-weight: 700;
+}
+
+.ytns-chips .ytp-variable-speed-panel-button.ytns-chip-active:hover {
+  background-color: #ffffff;
+}
+
+/* Classic menu fallback divider */
+.ytns-classic-inject {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 4px;
+}
+
+/* Native-style bezel overlay when using keyboard shortcuts */
+.ytns-bezel {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  transform: translate(-50%, 0) scale(0.96);
+  padding: 8px 18px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.68);
+  color: #fff;
+  font-family: "YouTube Noto", Roboto, Arial, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.ytns-bezel.ytns-bezel-show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}

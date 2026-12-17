@@ -1,0 +1,501 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, "..");
+
+// 1. Validate manifest.json and referenced files
+const manifestPath = path.join(rootDir, "manifest.json");
+const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+assert.equal(manifest.manifest_version, 2);
+assert.ok(manifest.browser_specific_settings?.gecko?.id, "Missing Gecko ID");
+
+const referencedFiles = [
+  ...Object.values(manifest.icons || {}),
+  ...Object.values(manifest.browser_action?.default_icon || {}),
+  manifest.browser_action?.default_popup,
+  ...(manifest.content_scripts || []).flatMap((cs) => [...(cs.js || []), ...(cs.css || [])])
+].filter(Boolean);
+
+for (const rel of referencedFiles) {
+  const full = path.join(rootDir, rel);
+  assert.ok(fs.existsSync(full), `Missing file referenced in manifest.json: ${rel}`);
+}
+
+// 2. Unit tests for src/shared.js
+const sharedSrc = fs.readFileSync(path.join(rootDir, "src/shared.js"), "utf8");
+const sharedCtx = { globalThis: {} };
+vm.runInNewContext(sharedSrc, sharedCtx);
+const S = sharedCtx.globalThis.YTNativeSpeed;
+assert.ok(S, "YTNativeSpeed API not exposed");
+
+// parseRateInput & clampRate
+assert.equal(S.parseRateInput("3,5"), 3.5);
+assert.equal(S.parseRateInput("2.75x"), 2.75);
+assert.equal(S.parseRateInput("  4,25X "), 4.25);
+assert.equal(S.parseRateInput("abc"), null);
+assert.equal(S.parseRateInput(""), null);
+
+assert.equal(S.clampRate("0.01"), 0.1);
+assert.equal(S.clampRate("99"), 16);
+assert.equal(S.clampRate("2,356"), 2.36);
+
+// parsePresets — Spanish and English formats
+assert.deepEqual([...S.parsePresets("1, 1.25, 1.5, 2, 3, 4")], [1, 1.25, 1.5, 2, 3, 4]);
+assert.deepEqual([...S.parsePresets("1 1,25 1,5 2 3 4")], [1, 1.25, 1.5, 2, 3, 4]);
+assert.deepEqual([...S.parsePresets("3,5; 1; 2,25; 1")], [1, 2.25, 3.5]);
+assert.deepEqual([...S.parsePresets("1,2,3,4,5,6,7,8,9,10")], [1, 2, 3, 4, 5, 6, 7, 8]);
+assert.deepEqual([...S.parsePresets("invalid")], [...S.DEFAULT_SETTINGS.presets]);
+
+// Formatting
+assert.equal(S.formatDisplayRate(2), "2.00x");
+assert.equal(S.formatDisplayRate(3.25), "3.25x");
+assert.equal(S.formatChipRate(1, "es-ES"), "1,0");
+assert.equal(S.formatChipRate(1.25, "es-MX"), "1,25");
+assert.equal(S.formatChipRate(1.5, "en-US"), "1.5");
+assert.equal(S.formatMenuRate(1), "Normal");
+assert.equal(S.formatMenuRate(2.5), "2.5");
+assert.equal(S.formatBezelRate(3.0), "3x");
+assert.equal(S.formatBezelRate(2.25), "2.25x");
+
+// Gradient & Gecko audio range
+assert.equal(S.computeGradientPercent(0.25, 0.25, 4), 0);
+assert.equal(S.computeGradientPercent(4, 0.25, 4), 100);
+assert.equal(Math.round(S.computeGradientPercent(2.125, 0.25, 4)), 50);
+assert.equal(S.isAudioMutedByGecko(0.25), false);
+assert.equal(S.isAudioMutedByGecko(4.0), false);
+assert.equal(S.isAudioMutedByGecko(4.05), true);
+assert.equal(S.isAudioMutedByGecko(0.2), true);
+
+// sanitizeSettings
+const sanitized = S.sanitizeSettings({
+  maxSpeed: 50,
+  minSpeed: 0.01,
+  step: 0.05,
+  presets: "2 1 3"
+});
+assert.equal(sanitized.maxSpeed, 16);
+assert.equal(sanitized.minSpeed, 0.1);
+assert.deepEqual([...sanitized.presets], [1, 2, 3]);
+
+// 3. Simulated DOM integration test for src/content.js
+class MiniClassList {
+  constructor(el, initial = "") {
+    this.el = el;
+    this.set = new Set(initial.split(/\s+/).filter(Boolean));
+  }
+  add(...names) {
+    names.forEach((n) => this.set.add(n));
+    this.el._className = [...this.set].join(" ");
+  }
+  remove(...names) {
+    names.forEach((n) => this.set.delete(n));
+    this.el._className = [...this.set].join(" ");
+  }
+  toggle(name, force) {
+    const on = force === undefined ? !this.set.has(name) : Boolean(force);
+    if (on) this.set.add(name);
+    else this.set.delete(name);
+    this.el._className = [...this.set].join(" ");
+    return on;
+  }
+  contains(name) {
+    return this.set.has(name);
+  }
+}
+
+class MiniEl {
+  constructor(tagName, id = "", className = "") {
+    this.tagName = tagName.toUpperCase();
+    this.id = id;
+    this._className = className;
+    this.classList = new MiniClassList(this, className);
+    this.children = [];
+    this.parentNode = null;
+    this.attributes = {};
+    this.dataset = {};
+    this.listeners = new Map();
+    this.style = {
+      props: {},
+      setProperty(k, v) {
+        this.props[k] = v;
+      },
+      getPropertyValue(k) {
+        return this.props[k] || "";
+      }
+    };
+    this._textContent = "";
+    this.value = "";
+    this.playbackRate = 1;
+    this.preservesPitch = true;
+    this.isConnected = true;
+  }
+  get className() {
+    return this._className;
+  }
+  set className(val) {
+    this._className = val;
+    this.classList = new MiniClassList(this, val);
+  }
+  get textContent() {
+    if (this.children.length === 0) return this._textContent;
+    return this._textContent + this.children.map((c) => c.textContent).join("");
+  }
+  set textContent(val) {
+    this._textContent = String(val);
+    this.children = [];
+  }
+  set innerHTML(val) {
+    this._innerHTML = String(val);
+    this._textContent = String(val).replace(/<[^>]+>/g, "");
+  }
+  get innerHTML() {
+    return this._innerHTML || "";
+  }
+  appendChild(child) {
+    child.parentNode = this;
+    child.isConnected = true;
+    this.children.push(child);
+    return child;
+  }
+  append(...nodes) {
+    nodes.forEach((n) => this.appendChild(n));
+  }
+  remove() {
+    if (this.parentNode) {
+      this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+      this.parentNode = null;
+    }
+    this.isConnected = false;
+  }
+  setAttribute(k, v) {
+    this.attributes[k] = String(v);
+    if (k.startsWith("data-")) {
+      const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+      this.dataset[camel] = String(v);
+    }
+  }
+  getAttribute(k) {
+    return this.attributes[k] ?? null;
+  }
+  removeAttribute(k) {
+    delete this.attributes[k];
+  }
+  addEventListener(type, fn) {
+    if (!this.listeners.has(type)) this.listeners.set(type, []);
+    this.listeners.get(type).push(fn);
+  }
+  dispatchEvent(ev) {
+    ev.target = ev.target || this;
+    ev.preventDefault = ev.preventDefault || (() => {});
+    ev.stopPropagation = ev.stopPropagation || (() => {});
+    ev.stopImmediatePropagation = ev.stopImmediatePropagation || (() => {});
+    const fns = this.listeners.get(ev.type) || [];
+    for (const fn of fns) fn(ev);
+  }
+  focus() {}
+  select() {}
+  getBoundingClientRect() {
+    return { width: 1280, height: 720 };
+  }
+  matches(selector) {
+    const parts = selector.split(",").map((s) => s.trim());
+    return parts.some((sel) => {
+      if (sel.startsWith(":scope > ")) sel = sel.slice(9);
+      const attrMatch = sel.match(/^([a-z0-9_-]*)\[([a-z0-9_-]+)\]$/i);
+      if (attrMatch) {
+        const [, tag, attr] = attrMatch;
+        if (tag && this.tagName !== tag.toUpperCase()) return false;
+        return attr in this.attributes || (attr.startsWith("data-") && attr.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase()) in this.dataset);
+      }
+      if (sel.startsWith("#")) return this.id === sel.slice(1);
+      if (sel.startsWith(".")) {
+        return sel
+          .slice(1)
+          .split(".")
+          .every((cls) => this.classList.contains(cls));
+      }
+      if (sel.includes(".")) {
+        const [tag, ...classes] = sel.split(".");
+        return this.tagName === tag.toUpperCase() && classes.every((c) => this.classList.contains(c));
+      }
+      return this.tagName === sel.toUpperCase();
+    });
+  }
+  closest(selector) {
+    let cur = this;
+    while (cur) {
+      if (cur.matches(selector)) return cur;
+      cur = cur.parentNode;
+    }
+    return null;
+  }
+  querySelectorAll(selector) {
+    const results = [];
+    if (selector.startsWith(":scope > ")) {
+      const sub = selector.slice(9);
+      return this.children.filter((c) => c.matches(sub));
+    }
+    const tokens = selector.trim().split(/\s+/);
+    const walk = (node) => {
+      for (const ch of node.children) {
+        if (tokens.length === 1) {
+          if (ch.matches(tokens[0])) results.push(ch);
+        } else if (ch.matches(tokens[tokens.length - 1])) {
+          let anc = ch.parentNode;
+          let idx = tokens.length - 2;
+          while (anc && idx >= 0) {
+            if (anc.matches(tokens[idx])) idx -= 1;
+            anc = anc.parentNode;
+          }
+          if (idx < 0) results.push(ch);
+        }
+        walk(ch);
+      }
+    };
+    walk(this);
+    return results;
+  }
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+}
+
+// Build mock YouTube DOM matching December 2026 structure
+const docBody = new MiniEl("body");
+const moviePlayer = new MiniEl("div", "movie_player", "html5-video-player");
+const video = new MiniEl("video", "", "video-stream html5-main-video");
+let youtubeClampedCalls = [];
+moviePlayer.setPlaybackRate = (rate) => {
+  const clamped = Math.min(2, Math.max(0.25, rate));
+  youtubeClampedCalls.push(clamped);
+  video.playbackRate = clamped;
+};
+moviePlayer.appendChild(video);
+
+// Settings menu + main speed row + modern variable speed panel
+const settingsMenu = new MiniEl("div", "", "ytp-popup ytp-settings-menu");
+const mainPanel = new MiniEl("div", "", "ytp-panel");
+const speedRow = new MiniEl("div", "", "ytp-menuitem");
+const speedLabel = new MiniEl("div", "", "ytp-menuitem-label");
+speedLabel.textContent = "Velocidad de reproducción";
+const speedContent = new MiniEl("div", "", "ytp-menuitem-content");
+speedContent.textContent = "Normal";
+speedRow.append(speedLabel, speedContent);
+mainPanel.appendChild(speedRow);
+
+const speedPanel = new MiniEl("div", "", "ytp-panel");
+const varSpeedContent = new MiniEl("div", "", "ytp-variable-speed-panel-content");
+const origDisplay = new MiniEl("div", "", "ytp-speed-display-container");
+const origChips = new MiniEl("div", "", "ytp-variable-speed-panel-chips");
+varSpeedContent.append(origDisplay, origChips);
+speedPanel.appendChild(varSpeedContent);
+
+settingsMenu.append(mainPanel, speedPanel);
+moviePlayer.appendChild(settingsMenu);
+docBody.appendChild(moviePlayer);
+
+let storageStore = { ...S.DEFAULT_SETTINGS };
+const storageListeners = [];
+const windowListeners = new Map();
+const mutationObservers = [];
+
+class FakeMutationObserver {
+  constructor(cb) {
+    this.cb = cb;
+    mutationObservers.push(this);
+  }
+  observe(target, opts) {
+    this.target = target;
+    this.opts = opts;
+  }
+  trigger(records = [{ addedNodes: [new MiniEl("div")] }]) {
+    this.cb(records);
+  }
+}
+
+let runtimeMessageListener = null;
+
+const mockWindow = {
+  addEventListener(type, fn) {
+    if (!windowListeners.has(type)) windowListeners.set(type, []);
+    windowListeners.get(type).push(fn);
+  },
+  dispatchEvent(ev) {
+    for (const fn of windowListeners.get(ev.type) || []) fn(ev);
+  },
+  getComputedStyle() {
+    return { display: "none", visibility: "hidden", opacity: "0" };
+  }
+};
+mockWindow.top = mockWindow;
+
+const mockDoc = {
+  documentElement: { lang: "es-ES" },
+  body: docBody,
+  createElement(tag) {
+    return new MiniEl(tag);
+  },
+  getElementById(id) {
+    if (id === "movie_player") return moviePlayer;
+    return null;
+  },
+  querySelector(sel) {
+    return docBody.querySelector(sel);
+  },
+  querySelectorAll(sel) {
+    return docBody.querySelectorAll(sel);
+  },
+  addEventListener() {}
+};
+
+const contentSandbox = {
+  globalThis: {},
+  window: mockWindow,
+  document: mockDoc,
+  navigator: { language: "es-ES" },
+  location: { href: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", pathname: "/watch", search: "?v=dQw4w9WgXcQ" },
+  URL,
+  MutationObserver: FakeMutationObserver,
+  requestAnimationFrame: (fn) => fn(),
+  setTimeout,
+  clearTimeout,
+  setInterval,
+  clearInterval,
+  browser: {
+    storage: {
+      local: {
+        async get(defaults) {
+          return { ...defaults, ...storageStore };
+        },
+        async set(data) {
+          const changes = {};
+          for (const [k, v] of Object.entries(data)) {
+            if (storageStore[k] !== v) {
+              changes[k] = { oldValue: storageStore[k], newValue: v };
+              storageStore[k] = v;
+            }
+          }
+          for (const fn of storageListeners) fn(changes, "local");
+        }
+      },
+      onChanged: {
+        addListener(fn) {
+          storageListeners.push(fn);
+        }
+      }
+    },
+    runtime: {
+      onMessage: {
+        addListener(fn) {
+          runtimeMessageListener = fn;
+        }
+      }
+    }
+  }
+};
+contentSandbox.globalThis = contentSandbox;
+
+vm.runInNewContext(sharedSrc, contentSandbox);
+const contentSrc = fs.readFileSync(path.join(rootDir, "src/content.js"), "utf8");
+vm.runInNewContext(contentSrc, contentSandbox);
+
+// Wait a microtask for async init()
+await new Promise((r) => setTimeout(r, 20));
+
+// Verify panel upgrade preserved original children hidden and mounted .ytns-native-root
+assert.equal(origDisplay.getAttribute("data-ytns-hidden"), "true", "Original YouTube display should be hidden");
+assert.equal(origChips.getAttribute("data-ytns-hidden"), "true", "Original YouTube chips should be hidden");
+const nativeRoot = varSpeedContent.querySelector(":scope > .ytns-native-root");
+assert.ok(nativeRoot, "Upgraded native panel should be mounted");
+
+// Click the 3.0 preset chip -> video.playbackRate should be 3.0 (NOT clamped to 2.0!)
+const chipButtons = nativeRoot.querySelectorAll("button[data-ytns-rate]");
+assert.equal(chipButtons.length, 6, "Should render 6 default preset chips");
+const chip3 = chipButtons.find((b) => b.dataset.ytnsRate === "3");
+assert.ok(chip3, "3x preset chip missing");
+chip3.dispatchEvent({ type: "click" });
+
+assert.equal(video.playbackRate, 3, "3x chip should set video.playbackRate = 3");
+assert.equal(speedContent.textContent, "3", "Main settings menu row should update to 3");
+assert.ok(chip3.classList.contains("ytns-chip-active"), "3x chip should be highlighted active");
+
+// Simulate YouTube trying to clamp playbackRate back to 2.0
+video.playbackRate = 2;
+video.dispatchEvent({ type: "ratechange" });
+assert.equal(video.playbackRate, 3, "Controller must immediately re-enforce 3x against YouTube 2x clamp");
+
+// Inline custom speed input ("5,25" -> 5.25x, expands slider max, shows mute warning)
+const speedBtn = nativeRoot.querySelector(".ytns-speed-button");
+const speedInput = nativeRoot.querySelector(".ytns-speed-input");
+const slider = nativeRoot.querySelector(".ytns-slider");
+const muteHint = nativeRoot.querySelector(".ytns-mute-hint");
+speedBtn.dispatchEvent({ type: "click" });
+speedInput.value = "5,25";
+speedInput.dispatchEvent({ type: "keydown", key: "Enter" });
+
+assert.equal(video.playbackRate, 5.25, "Inline input should accept Spanish decimal 5,25");
+assert.equal(slider.max, "5.25", "Slider max should dynamically expand to 5.25");
+assert.ok(muteHint.classList.contains("ytns-visible"), "Mute warning should show above 4x");
+assert.equal(speedContent.textContent, "5.25", "Settings row should reflect 5.25");
+
+// Keyboard shortcut Shift + Period (>) / Comma (<)
+chipButtons.find((b) => b.dataset.ytnsRate === "2").dispatchEvent({ type: "click" });
+assert.equal(video.playbackRate, 2);
+mockWindow.dispatchEvent({
+  type: "keydown",
+  shiftKey: true,
+  code: "Period",
+  key: ">",
+  target: docBody,
+  preventDefault() {},
+  stopImmediatePropagation() {}
+});
+assert.equal(video.playbackRate, 2.25, "Shift + > should step past 2x to 2.25x");
+const bezel = moviePlayer.querySelector(":scope > .ytns-bezel");
+assert.ok(bezel && bezel.textContent === "2.25x", "Bezel toast should display 2.25x");
+
+// Ad transition should preserve and restore targetRate
+moviePlayer.classList.add("ad-showing");
+const playerObserver = mutationObservers.find((o) => o.target === moviePlayer);
+playerObserver.trigger();
+video.playbackRate = 1;
+video.dispatchEvent({ type: "ratechange" });
+assert.equal(video.playbackRate, 1, "Should not enforce speed during ad");
+moviePlayer.classList.remove("ad-showing");
+playerObserver.trigger();
+assert.equal(video.playbackRate, 2.25, "Should restore 2.25x after ad ends");
+
+// Keyboard shortcut < should stop cleanly at minSpeed (0.25)
+chipButtons.find((b) => b.dataset.ytnsRate === "1").dispatchEvent({ type: "click" });
+for (let i = 0; i < 6; i++) {
+  mockWindow.dispatchEvent({
+    type: "keydown",
+    shiftKey: true,
+    code: "Comma",
+    key: "<",
+    target: docBody,
+    preventDefault() {},
+    stopImmediatePropagation() {}
+  });
+}
+assert.equal(video.playbackRate, 0.25, "Shift + < should stop cleanly at minSpeed (0.25)");
+
+// Messaging API (popup <-> content script)
+let msgReply = null;
+runtimeMessageListener({ type: "YTNS_SET_RATE", rate: 3.5 }, null, (r) => { msgReply = r; });
+assert.equal(msgReply?.rate, 3.5, "YTNS_SET_RATE should set and return 3.5");
+assert.equal(video.playbackRate, 3.5);
+runtimeMessageListener({ type: "YTNS_GET_STATE" }, null, (r) => { msgReply = r; });
+assert.equal(msgReply?.hasVideo, true);
+assert.equal(msgReply?.rate, 3.5);
+
+// Disabling extension cleanly restores original YouTube panel
+await contentSandbox.browser.storage.local.set({ enabled: false });
+assert.equal(varSpeedContent.querySelector(":scope > .ytns-native-root"), null, "Native root should be removed when disabled");
+assert.equal(origDisplay.getAttribute("data-ytns-hidden"), null, "Original display should be restored when disabled");
+
+console.log("ALL TESTS PASSED!");
