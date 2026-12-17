@@ -140,11 +140,36 @@ body {
 .range-input {
   --pct: 0%;
   flex: 1 1 auto;
-  appearance: none;
+  -webkit-appearance: none;
   -moz-appearance: none;
+  appearance: none;
   background: transparent;
   height: 24px;
   cursor: pointer;
+}
+
+.range-input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(
+    to right,
+    #fff 0,
+    #fff var(--pct),
+    rgba(255, 255, 255, 0.22) var(--pct),
+    rgba(255, 255, 255, 0.22) 100%
+  );
+}
+
+.range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border: none;
+  border-radius: 50%;
+  margin-top: -5.5px;
+  background: #fff;
 }
 
 .range-input::-moz-range-track {

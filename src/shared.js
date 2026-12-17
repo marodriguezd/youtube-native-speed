@@ -133,21 +133,90 @@
     return Math.min(100, Math.max(0, ratio * 100));
   }
 
+  function isGeckoEngine() {
+    if (typeof navigator === "undefined" || !navigator.userAgent) return false;
+    const ua = navigator.userAgent;
+    return /Gecko\//i.test(ua) && !/Chrome\/|Chromium\/|Edg\/|OPR\/|Safari\//i.test(ua);
+  }
+
   function isAudioMutedByGecko(rate) {
     return rate < GECKO_AUDIO_MIN || rate > GECKO_AUDIO_MAX;
   }
 
-  const storageApi =
-    typeof browser !== "undefined" && browser.storage && browser.storage.local
-      ? browser.storage.local
-      : typeof chrome !== "undefined" && chrome.storage && chrome.storage.local
-        ? chrome.storage.local
-        : null;
+  function isAudioMutedByEngine(rate, gecko = isGeckoEngine()) {
+    if (!gecko) return false;
+    return isAudioMutedByGecko(rate);
+  }
+
+  function getExtRuntime() {
+    if (typeof browser !== "undefined" && browser.runtime) return browser.runtime;
+    if (typeof chrome !== "undefined" && chrome.runtime) return chrome.runtime;
+    return null;
+  }
+
+  function getStorageLocal() {
+    if (typeof browser !== "undefined" && browser.storage && browser.storage.local) {
+      return { api: browser.storage.local, promiseNative: true };
+    }
+    if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+      return { api: chrome.storage.local, promiseNative: false };
+    }
+    return null;
+  }
+
+  function storageGet(defaults) {
+    const store = getStorageLocal();
+    if (!store) return Promise.resolve({ ...defaults });
+    if (store.promiseNative) {
+      return store.api.get(defaults);
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        const maybePromise = store.api.get(defaults, (items) => {
+          const rt = getExtRuntime();
+          if (rt && rt.lastError) {
+            reject(new Error(rt.lastError.message));
+          } else {
+            resolve(items || { ...defaults });
+          }
+        });
+        if (maybePromise && typeof maybePromise.then === "function") {
+          maybePromise.then(resolve, reject);
+        }
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function storageSet(values) {
+    const store = getStorageLocal();
+    if (!store) return Promise.resolve();
+    if (store.promiseNative) {
+      return store.api.set(values);
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        const maybePromise = store.api.set(values, () => {
+          const rt = getExtRuntime();
+          if (rt && rt.lastError) {
+            reject(new Error(rt.lastError.message));
+          } else {
+            resolve();
+          }
+        });
+        if (maybePromise && typeof maybePromise.then === "function") {
+          maybePromise.then(resolve, reject);
+        }
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
 
   async function loadSettings() {
-    if (!storageApi) return sanitizeSettings(DEFAULT_SETTINGS);
     try {
-      const data = await storageApi.get(DEFAULT_SETTINGS);
+      const data = await storageGet(DEFAULT_SETTINGS);
       return sanitizeSettings(data);
     } catch {
       return sanitizeSettings(DEFAULT_SETTINGS);
@@ -157,12 +226,10 @@
   async function saveSettings(partial) {
     const current = await loadSettings();
     const next = sanitizeSettings({ ...current, ...partial });
-    if (storageApi) {
-      try {
-        await storageApi.set(next);
-      } catch {
-        // Ignore storage write failures in restricted contexts
-      }
+    try {
+      await storageSet(next);
+    } catch {
+      // Ignore storage write failures in restricted contexts
     }
     return next;
   }
@@ -183,7 +250,9 @@
     formatMenuRate,
     formatBezelRate,
     computeGradientPercent,
+    isGeckoEngine,
     isAudioMutedByGecko,
+    isAudioMutedByEngine,
     loadSettings,
     saveSettings
   };

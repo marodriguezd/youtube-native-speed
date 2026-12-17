@@ -404,7 +404,7 @@
 
     const muteHint = document.createElement("span");
     muteHint.className = "ytns-mute-hint";
-    muteHint.title = "Firefox/Zen silencia el audio fuera de 0.25x – 4.00x";
+    muteHint.title = "Firefox / Zen / Floorp silencia el audio fuera de 0.25x – 4.00x";
     muteHint.innerHTML = MUTE_ICON_SVG;
 
     const openEditor = (e) => {
@@ -621,7 +621,7 @@
       controller.speedBtn.textContent = S.formatDisplayRate(rate);
     }
 
-    controller.muteHint.classList.toggle("ytns-visible", S.isAudioMutedByGecko(rate));
+    controller.muteHint.classList.toggle("ytns-visible", S.isAudioMutedByEngine(rate));
 
     const chipButtons = controller.chipsRow.querySelectorAll("button[data-ytns-rate]");
     for (const btn of chipButtons) {
@@ -885,7 +885,7 @@
         sendResponse({
           hasVideo: Boolean(video),
           rate: getCurrentRate(),
-          audioMutedWarning: S.isAudioMutedByGecko(getCurrentRate()),
+          audioMutedWarning: S.isAudioMutedByEngine(getCurrentRate()),
           settings
         });
         return;
@@ -901,7 +901,7 @@
         sendResponse({
           ok: true,
           rate,
-          audioMutedWarning: S.isAudioMutedByGecko(rate)
+          audioMutedWarning: S.isAudioMutedByEngine(rate)
         });
       }
     });

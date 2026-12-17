@@ -2,12 +2,64 @@
   const S = globalThis.YTNativeSpeed;
   if (!S) return;
 
-  const tabsApi =
-    typeof browser !== "undefined" && browser.tabs
-      ? browser.tabs
-      : typeof chrome !== "undefined" && chrome.tabs
-        ? chrome.tabs
-        : null;
+  const isPromiseBrowser = typeof browser !== "undefined" && Boolean(browser.tabs);
+  const tabsApi = isPromiseBrowser
+    ? browser.tabs
+    : typeof chrome !== "undefined" && chrome.tabs
+      ? chrome.tabs
+      : null;
+  const runtimeApi = isPromiseBrowser
+    ? browser.runtime
+    : typeof chrome !== "undefined" && chrome.runtime
+      ? chrome.runtime
+      : null;
+
+  function queryActiveTab() {
+    if (!tabsApi) return Promise.resolve(null);
+    const query = { active: true, currentWindow: true };
+    if (isPromiseBrowser) {
+      return tabsApi.query(query).then((tabs) => tabs[0] || null);
+    }
+    return new Promise((resolve) => {
+      try {
+        const maybe = tabsApi.query(query, (tabs) => {
+          if (runtimeApi && runtimeApi.lastError) {
+            resolve(null);
+          } else {
+            resolve((tabs && tabs[0]) || null);
+          }
+        });
+        if (maybe && typeof maybe.then === "function") {
+          maybe.then((tabs) => resolve((tabs && tabs[0]) || null), () => resolve(null));
+        }
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function sendTabMessage(tabId, message) {
+    if (!tabsApi) return Promise.resolve(null);
+    if (isPromiseBrowser) {
+      return tabsApi.sendMessage(tabId, message);
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        const maybe = tabsApi.sendMessage(tabId, message, (resp) => {
+          if (runtimeApi && runtimeApi.lastError) {
+            reject(new Error(runtimeApi.lastError.message));
+          } else {
+            resolve(resp);
+          }
+        });
+        if (maybe && typeof maybe.then === "function") {
+          maybe.then(resolve, reject);
+        }
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
 
   const els = {
     enabledToggle: document.getElementById("enabledToggle"),
@@ -78,7 +130,7 @@
       els.liveRateInput.value = S.formatDisplayRate(currentRate);
     }
 
-    els.liveMutePill.hidden = !S.isAudioMutedByGecko(currentRate);
+    els.liveMutePill.hidden = !S.isAudioMutedByEngine(currentRate);
 
     els.liveChips.textContent = "";
     for (const preset of settings.presets) {
@@ -109,7 +161,7 @@
 
     if (activeTabId !== null && tabsApi) {
       try {
-        const resp = await tabsApi.sendMessage(activeTabId, {
+        const resp = await sendTabMessage(activeTabId, {
           type: "YTNS_SET_RATE",
           rate,
           showBezel: false
@@ -127,10 +179,10 @@
   async function connectToActiveTab() {
     if (!tabsApi) return;
     try {
-      const [tab] = await tabsApi.query({ active: true, currentWindow: true });
+      const tab = await queryActiveTab();
       if (!tab || typeof tab.id !== "number") return;
       activeTabId = tab.id;
-      const resp = await tabsApi.sendMessage(tab.id, { type: "YTNS_GET_STATE" });
+      const resp = await sendTabMessage(tab.id, { type: "YTNS_GET_STATE" });
       if (resp && resp.hasVideo) {
         currentRate = resp.rate;
         els.liveControls.hidden = false;

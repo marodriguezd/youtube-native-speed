@@ -144,11 +144,45 @@
 }
 
 .ytns-slider.ytp-input-slider {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
   width: 100%;
   height: 24px;
   margin: 0;
   background: transparent;
   cursor: pointer;
+}
+
+.ytns-slider.ytp-input-slider::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    #fff 0,
+    #fff var(--yt-slider-shape-gradient-percent, 0%),
+    rgba(255, 255, 255, 0.25) var(--yt-slider-shape-gradient-percent, 0%),
+    rgba(255, 255, 255, 0.25) 100%
+  );
+  height: 4px;
+  border-radius: 12px;
+  border: none;
+}
+
+.ytns-slider.ytp-input-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #fff;
+  border: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  margin-top: -6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease;
+}
+
+.ytns-slider.ytp-input-slider:hover::-webkit-slider-thumb,
+.ytns-slider.ytp-input-slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
 }
 
 .ytns-slider.ytp-input-slider::-moz-range-track {

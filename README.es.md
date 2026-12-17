@@ -3,10 +3,11 @@
 
   # YouTube Native Speed
 
-  **Desbloquea el panel nativo de velocidad de YouTube (estilo Premium) más allá de 2x — con edición directa inline, presets configurables y cero overlays flotantes.**
+  **Desbloquea el panel nativo de velocidad de YouTube (estilo Premium) más allá de 2x — para Firefox, Zen, Floorp, Chrome, Edge, Brave y Opera.**
 
   [![Release](https://img.shields.io/github/v/release/marodriguezd/youtube-native-speed?style=flat-square)](https://github.com/marodriguezd/youtube-native-speed/releases)
-  [![Firefox / Zen](https://img.shields.io/badge/Firefox_%2F_Zen-Gecko_%E2%89%A5_109-FF7139?style=flat-square&logo=firefox-browser&logoColor=white)](https://github.com/marodriguezd/youtube-native-speed/releases)
+  [![Firefox / Zen / Floorp](https://img.shields.io/badge/Firefox_%2F_Zen_%2F_Floorp-MV2-FF7139?style=flat-square&logo=firefox-browser&logoColor=white)](#firefox-zen-browser-floorp-librewolf)
+  [![Chrome / Edge / Brave / Opera](https://img.shields.io/badge/Chrome_%2F_Edge_%2F_Brave_%2F_Opera-MV3-4285F4?style=flat-square&logo=google-chrome&logoColor=white)](#chrome-edge-brave-opera-vivaldi)
   [![Sin dependencias](https://img.shields.io/badge/dependencias-cero-2ea44f?style=flat-square)](#desarrollo)
   [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue?style=flat-square)](LICENSE)
 
@@ -25,9 +26,9 @@ La mayoría de extensiones de velocidad añaden recuadros flotantes o barras enc
 
 **YouTube Native Speed** mejora directamente el menú nativo **Velocidad de reproducción** de YouTube:
 
-- **Aspecto 100 % nativo** — mantiene exactamente el panel oscuro translúcido de YouTube, la barra blanca del slider, los botones `−` / `+` y los chips redondeados, sin tapar el vídeo.
+- **Aspecto 100 % nativo** — mantiene exactamente el panel oscuro translúcido de YouTube, la barra blanca del slider (estilizada para Gecko y Blink/WebKit), los botones `−` / `+` y los chips redondeados, sin tapar el vídeo.
 - **Sin tope de 2x ni avisos de Premium** — slider de `0.25x` a `4.00x` por defecto (como YouTube Premium), ampliable hasta `16.00x` desde ajustes o escribiendo el valor directamente.
-- **Cero fricción en Firefox / Zen** — usa Manifest V2 para que los permisos sobre YouTube queden activos al instante tras instalarla (sin aprobar dominios a mano en el icono del puzle), sin proceso en segundo plano ni telemetría.
+- **Paquetes nativos para ambos motores** — genera `.xpi` en **Manifest V2** para navegadores Gecko (permisos en YouTube activos al instante sin aprobar hosts a mano) y `.zip` en **Manifest V3** para navegadores Chromium, sin dependencias, sin *background worker* y sin telemetría.
 
 ## Funciones
 
@@ -40,27 +41,42 @@ La mayoría de extensiones de velocidad añaden recuadros flotantes o barras enc
 - **Compatible en todo YouTube** — `youtube.com`, `m.youtube.com`, Shorts, directos y vídeos incrustados (`youtube-nocookie.com`).
 
 > [!NOTE]
-> **Límite de audio en Firefox / Gecko:** Gecko silencia automáticamente el audio HTML5 cuando `playbackRate` baja de `0.25x` o supera `4.00x`. La extensión permite igualmente moverse entre `0.10x` y `16.00x` y muestra un icono discreto de altavoz silenciado al salir del rango audible.
+> **Audio por encima de 4x (Gecko vs Chromium):** Los navegadores Chromium (Chrome, Edge, Brave, Opera) mantienen el audio en todo el rango `0.10x – 16.00x`. Los navegadores Gecko (Firefox, Zen, Floorp, LibreWolf) silencian automáticamente el audio HTML5 fuera de `0.25x – 4.00x`; en Gecko, la extensión permite igualmente subir hasta `16.00x` y muestra un icono discreto de altavoz silenciado al salir del rango audible.
 
 ## Instalación
 
-### Zen Browser (instalación local permanente)
+### Chrome, Edge, Brave, Opera, Vivaldi
 
-Zen Browser se compila con `MOZ_REQUIRE_SIGNING = false`, permitiendo instalar paquetes `.xpi` sin firmar de forma permanente:
+1. Descarga `yt-native-speed-chromium.zip` desde la [última Release en GitHub](https://github.com/marodriguezd/youtube-native-speed/releases/latest) y descomprímelo en una carpeta permanente (o compílalo localmente con `./scripts/build.sh chromium` y usa `dist/chromium`).
+2. Abre la página de extensiones de tu navegador:
+   - **Chrome / Vivaldi:** `chrome://extensions`
+   - **Edge:** `edge://extensions`
+   - **Brave:** `brave://extensions`
+   - **Opera:** `opera://extensions`
+3. Activa el **Modo de desarrollador**.
+4. Pulsa **Cargar descomprimida** (*Load unpacked*) y selecciona la carpeta extraída (donde está `manifest.json`).
+5. Recarga cualquier pestaña de YouTube y abre el engranaje → **Velocidad de reproducción**.
+
+### Firefox, Zen Browser, Floorp, LibreWolf
+
+#### Zen Browser, Floorp, LibreWolf, Waterfox, Firefox Developer / Nightly (instalación local permanente)
+
+Estos navegadores Gecko permiten instalar `.xpi` locales sin firmar de forma permanente activando `xpinstall.signatures.required = false`:
 
 1. Abre `about:config`, busca `xpinstall.signatures.required` y cámbialo a **`false`** *(solo hace falta una vez)*.
-2. Descarga `yt-native-speed.xpi` desde la [última Release en GitHub](https://github.com/marodriguezd/youtube-native-speed/releases/latest) (o compílalo localmente con `./scripts/build.sh`).
-3. Arrastra el archivo `.xpi` a una pestaña de Zen (o desde `about:addons` → engranaje → **Instalar complemento desde archivo…**) y pulsa **Añadir**.
+2. Descarga `yt-native-speed-firefox.xpi` desde la [última Release en GitHub](https://github.com/marodriguezd/youtube-native-speed/releases/latest) (o compílalo localmente con `./scripts/build.sh firefox`).
+3. Arrastra el archivo `.xpi` a una pestaña del navegador (o desde `about:addons` → engranaje → **Instalar complemento desde archivo…**) y pulsa **Añadir**.
 4. Recarga cualquier pestaña de YouTube y abre el engranaje → **Velocidad de reproducción**.
 
-### Firefox Release oficial
+#### Firefox Release oficial
 
 En Firefox Release oficial Mozilla exige firma para instalaciones permanentes:
 
 - **Carga temporal (pruebas / desarrollo):** abre `about:debugging#/runtime/this-firefox` → **Cargar complemento temporal…** → selecciona [`manifest.json`](manifest.json).
 - **Instalación personal permanente (*unlisted*):** fírmala gratis en modo privado mediante Mozilla Add-ons Developer Hub sin publicarla en la tienda:
   ```bash
-  npx web-ext sign --channel unlisted --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+  ./scripts/build.sh firefox
+  npx web-ext sign --source-dir dist/firefox --channel unlisted --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
   ```
 
 ## Controles y ajustes
@@ -79,26 +95,33 @@ En Firefox Release oficial Mozilla exige firma para instalaciones permanentes:
 
 ```text
 .
-├── manifest.json          # Manifiesto WebExtension Firefox/Zen (MV2)
-├── icons/                 # Icono SVG y PNGs 48/96 px
+├── manifest.json            # Manifiesto Firefox MV2 sincronizado (para cargas rápidas en about:debugging)
+├── manifests/
+│   ├── firefox.json         # Manifiesto Gecko MV2 (Firefox, Zen, Floorp, LibreWolf)
+│   └── chromium.json        # Manifiesto Chromium MV3 (Chrome, Edge, Brave, Opera, Vivaldi)
+├── icons/                   # Icono SVG y PNGs 16/32/48/96/128 px
 ├── src/
-│   ├── shared.js          # Valores por defecto, parseo, límites, formato y storage
-│   ├── content.js         # Panel nativo, atajos, resiliencia SPA/anuncios/Speedmaster
-│   └── content.css        # Estilos nativos del panel y aviso bezel
-├── popup/                 # Popup de barra para control en directo y ajustes
-├── scripts/build.sh       # Empaqueta dist/yt-native-speed.xpi
-└── tests/test_logic.mjs   # Tests unitarios y de DOM simulado (Node.js)
+│   ├── shared.js            # Valores por defecto, parseo, límites, detección de motor y storage
+│   ├── content.js           # Panel nativo, atajos, resiliencia SPA/anuncios/Speedmaster
+│   └── content.css          # Estilos nativos del panel y aviso bezel (Gecko + WebKit)
+├── popup/                   # Popup de barra para control en directo y ajustes
+├── scripts/build.sh         # Genera dist/yt-native-speed-firefox.xpi y dist/yt-native-speed-chromium.zip
+└── tests/test_logic.mjs     # Tests unitarios y de DOM simulado para Gecko y Chromium (Node.js)
 ```
 
 ## Desarrollo
 
-Solo necesita **Node.js** (para ejecutar los tests) y **`zip`** (para generar el `.xpi`). Sin `npm install`.
+Solo necesita **Node.js** (para ejecutar los tests) y **`zip`** (para generar `.xpi` / `.zip`). Sin `npm install`.
 
 ```bash
-# Comprobación de sintaxis + tests unitarios y de DOM simulado
+# Comprobación de sintaxis + tests unitarios y de DOM simulado (Gecko + Chromium)
 node --check src/shared.js && node --check src/content.js && node --check popup/popup.js
 node tests/test_logic.mjs
 
-# Empaquetar dist/yt-native-speed.xpi
+# Compilar ambos paquetes: Firefox (.xpi) y Chromium (.zip + descomprimido)
 ./scripts/build.sh
+
+# O compilar un único objetivo
+./scripts/build.sh firefox
+./scripts/build.sh chromium
 ```
