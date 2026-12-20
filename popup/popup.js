@@ -75,7 +75,7 @@
     maxSpeedQuick: document.getElementById("maxSpeedQuick"),
     stepSelect: document.getElementById("stepSelect"),
     presetsInput: document.getElementById("presetsInput"),
-    rememberToggle: document.getElementById("rememberToggle"),
+    rememberModeSelect: document.getElementById("rememberModeSelect"),
     shortcutsToggle: document.getElementById("shortcutsToggle"),
     wheelToggle: document.getElementById("wheelToggle"),
     resetBtn: document.getElementById("resetBtn"),
@@ -104,7 +104,7 @@
     els.stepSelect.value = hasOption ? stepStr : "0.05";
 
     els.presetsInput.value = settings.presets.join(", ");
-    els.rememberToggle.checked = settings.rememberSpeed;
+    els.rememberModeSelect.value = settings.rememberMode;
     els.shortcutsToggle.checked = settings.shortcutsEnabled;
     els.wheelToggle.checked = settings.wheelEnabled;
 
@@ -270,8 +270,8 @@
       }
     });
 
-    els.rememberToggle.addEventListener("change", () => {
-      updateSettings({ rememberSpeed: els.rememberToggle.checked });
+    els.rememberModeSelect.addEventListener("change", () => {
+      updateSettings({ rememberMode: els.rememberModeSelect.value });
     });
 
     els.shortcutsToggle.addEventListener("change", () => {
@@ -284,8 +284,16 @@
 
     els.resetBtn.addEventListener("click", async () => {
       await updateSettings({ ...S.DEFAULT_SETTINGS }, "Valores restaurados");
-      if (activeTabId !== null && !els.liveControls.hidden) {
-        sendRateToActiveTab(1.0);
+      if (activeTabId !== null && tabsApi) {
+        try {
+          const resp = await sendTabMessage(activeTabId, { type: "YTNS_RESET_SESSION" });
+          if (resp && typeof resp.rate === "number" && !els.liveControls.hidden) {
+            currentRate = resp.rate;
+            renderLiveControls();
+          }
+        } catch {
+          // Tab might not have content script active
+        }
       }
     });
   }

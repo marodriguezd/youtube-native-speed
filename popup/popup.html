@@ -91,15 +91,16 @@
         >
       </div>
 
-      <div class="toggle-list">
-        <label class="toggle-row">
-          <span>Recordar velocidad entre vídeos</span>
-          <span class="switch small">
-            <input type="checkbox" id="rememberToggle" checked>
-            <span class="switch-track"></span>
-          </span>
-        </label>
+      <div class="field-row">
+        <label for="rememberModeSelect">Recordar velocidad</label>
+        <select id="rememberModeSelect" class="select-input">
+          <option value="session">En la sesión activa</option>
+          <option value="off">No (1x cada vídeo)</option>
+          <option value="global">Siempre (global)</option>
+        </select>
+      </div>
 
+      <div class="toggle-list">
         <label class="toggle-row">
           <span>Atajos <kbd>Shift</kbd>+<kbd>&gt;</kbd> / <kbd>&lt;</kbd> sin límite 2x</span>
           <span class="switch small">

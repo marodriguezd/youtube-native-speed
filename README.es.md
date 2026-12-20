@@ -37,7 +37,7 @@ La mayoría de extensiones de velocidad añaden recuadros flotantes o barras enc
 - **Control de precisión** — paso por defecto de `0.05x` mediante slider, botones `−` / `+` (con repetición al mantener pulsado) o rueda del ratón sobre el panel.
 - **Chips rápidos personalizables** — por defecto `1,0` (*Normal*), `1,25`, `1,5`, `2,0`, `3,0`, `4,0` en una sola fila; configura hasta 8 presets desde el popup.
 - **Atajos de teclado sin límite** — `Shift + >` / `Shift + <` (y `>` / `<` en teclados ISO en español) superan el límite de `2x` con aviso visual estilo YouTube.
-- **Resistente a SPA y anuncios** — recuerda tu velocidad entre vídeos y recargas, sincroniza la fila principal (`Velocidad de reproducción`), pausa el ajuste durante anuncios restaurando tu velocidad al terminar y respeta el *mantener pulsado para 2x* (*Speedmaster*).
+- **Resistente a SPA y anuncios** — empieza cada sesión nueva de YouTube a `1x` y recuerda tu velocidad entre vídeos y recargas dentro de la misma sesión activa (configurable a reiniciar en cada vídeo o recordar siempre), sincroniza la fila principal (`Velocidad de reproducción`), pausa el ajuste durante anuncios restaurando tu velocidad al terminar y respeta el *mantener pulsado para 2x* (*Speedmaster*).
 - **Funciona en todo YouTube** — `youtube.com`, `m.youtube.com`, Shorts, directos y vídeos incrustados (`youtube-nocookie.com`).
 
 > [!NOTE]

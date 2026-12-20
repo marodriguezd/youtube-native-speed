@@ -14,8 +14,9 @@ The extension uses your browser's local extension storage (`storage.local`) stri
 - Extension enabled/disabled state
 - Slider minimum/maximum speed and step increment
 - Custom speed preset buttons
-- Keyboard shortcut, mouse wheel, and remember-speed toggles
-- Last playback speed selected (when *Remember speed across videos* is enabled)
+- Keyboard shortcut, mouse wheel, and speed-memory mode preferences
+- Current active-tab speed in `sessionStorage` (default: per-session only, starting fresh at `1.0x` in new tabs/sessions)
+- Last playback speed in `storage.local` (only when *Always (global)* memory mode is enabled)
 
 This data never leaves your browser.
 

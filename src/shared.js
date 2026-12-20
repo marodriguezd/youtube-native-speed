@@ -3,6 +3,9 @@
   const MAX_ALLOWED_RATE = 16;
   const GECKO_AUDIO_MIN = 0.25;
   const GECKO_AUDIO_MAX = 4.0;
+  const REMEMBER_MODES = Object.freeze(["session", "off", "global"]);
+  const SESSION_RATE_KEY = "ytns:sessionRate";
+  const SESSION_RATE_TTL_MS = 6 * 60 * 60 * 1000;
 
   const DEFAULT_SETTINGS = Object.freeze({
     enabled: true,
@@ -11,6 +14,7 @@
     step: 0.05,
     shortcutStep: 0.25,
     presets: [1, 1.25, 1.5, 2, 3, 4],
+    rememberMode: "session",
     rememberSpeed: true,
     shortcutsEnabled: true,
     wheelEnabled: true,
@@ -74,6 +78,16 @@
     return result.length > 0 ? result.slice(0, 8) : [...DEFAULT_SETTINGS.presets];
   }
 
+  function sanitizeRememberMode(raw) {
+    if (raw && typeof raw.rememberMode === "string" && REMEMBER_MODES.includes(raw.rememberMode)) {
+      return raw.rememberMode;
+    }
+    if (raw && raw.rememberSpeed === false) {
+      return "off";
+    }
+    return DEFAULT_SETTINGS.rememberMode;
+  }
+
   function sanitizeSettings(raw) {
     const merged = { ...DEFAULT_SETTINGS, ...(raw || {}) };
     const minSpeed = clampRate(merged.minSpeed, MIN_ALLOWED_RATE, 1.0) ?? DEFAULT_SETTINGS.minSpeed;
@@ -84,6 +98,7 @@
     const shortcutStep =
       clampRate(merged.shortcutStep, 0.05, 2.0) ?? DEFAULT_SETTINGS.shortcutStep;
     const presets = parsePresets(merged.presets);
+    const rememberMode = sanitizeRememberMode(raw);
     const lastRate =
       clampRate(merged.lastRate, MIN_ALLOWED_RATE, MAX_ALLOWED_RATE) ?? DEFAULT_SETTINGS.lastRate;
 
@@ -94,7 +109,8 @@
       step,
       shortcutStep,
       presets,
-      rememberSpeed: Boolean(merged.rememberSpeed),
+      rememberMode,
+      rememberSpeed: rememberMode !== "off",
       shortcutsEnabled: Boolean(merged.shortcutsEnabled),
       wheelEnabled: Boolean(merged.wheelEnabled),
       lastRate
@@ -216,7 +232,7 @@
 
   async function loadSettings() {
     try {
-      const data = await storageGet(DEFAULT_SETTINGS);
+      const data = await storageGet({ ...DEFAULT_SETTINGS, rememberMode: null });
       return sanitizeSettings(data);
     } catch {
       return sanitizeSettings(DEFAULT_SETTINGS);
@@ -225,7 +241,11 @@
 
   async function saveSettings(partial) {
     const current = await loadSettings();
-    const next = sanitizeSettings({ ...current, ...partial });
+    const merged = { ...current, ...(partial || {}) };
+    if (partial && "rememberSpeed" in partial && !("rememberMode" in partial)) {
+      merged.rememberMode = partial.rememberSpeed ? "session" : "off";
+    }
+    const next = sanitizeSettings(merged);
     try {
       await storageSet(next);
     } catch {
@@ -239,11 +259,15 @@
     MAX_ALLOWED_RATE,
     GECKO_AUDIO_MIN,
     GECKO_AUDIO_MAX,
+    REMEMBER_MODES,
+    SESSION_RATE_KEY,
+    SESSION_RATE_TTL_MS,
     DEFAULT_SETTINGS,
     roundRate,
     clampRate,
     parseRateInput,
     parsePresets,
+    sanitizeRememberMode,
     sanitizeSettings,
     formatDisplayRate,
     formatChipRate,

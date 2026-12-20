@@ -37,7 +37,7 @@ Most playback speed extensions inject floating overlays or extra toolbars on top
 - **Precision controls** — `0.05x` default step via slider, `−` / `+` buttons (with hold-to-repeat), or mouse wheel scroll over the panel.
 - **Customizable preset chips** — defaults to `1.0` (*Normal*), `1.25`, `1.5`, `2.0`, `3.0`, `4.0` in a single row; configure up to 8 presets from the toolbar popup.
 - **Unlocked keyboard shortcuts** — `Shift + >` / `Shift + <` (as well as `>` / `<` on ISO layouts) step past `2x` with a native-style player bezel indicator.
-- **Resilient across YouTube SPA & ads** — remembers your chosen speed across videos and reloads, keeps the main settings menu row (`Playback speed`) in sync, pauses enforcement during ads and restores your speed afterward, and respects hold-to-2x (*Speedmaster*).
+- **Resilient across YouTube SPA & ads** — starts new YouTube sessions at `1x` while preserving your chosen speed across videos and reloads within the active session (configurable to reset every video or remember globally), keeps the main settings menu row (`Playback speed`) in sync, pauses enforcement during ads and restores your speed afterward, and respects hold-to-2x (*Speedmaster*).
 - **Works everywhere YouTube plays** — `youtube.com`, `m.youtube.com`, Shorts, live streams, and `youtube-nocookie.com` embeds.
 
 > [!NOTE]

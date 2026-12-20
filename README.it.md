@@ -37,7 +37,7 @@ La maggior parte delle estensioni per la velocità aggiunge overlay galleggianti
 - **Controllo di precisione** — incremento predefinito di `0.05x` tramite slider, pulsanti `−` / `+` (con ripetizione tenendo premuto) o rotella del mouse sul pannello.
 - **Preset personalizzabili** — predefiniti `1,0` (*Normale*), `1,25`, `1,5`, `2,0`, `3,0`, `4,0` su una singola riga; configurabili fino a 8 pulsanti dal popup.
 - **Scorciatoie da tastiera sbloccate** — `Shift + >` / `Shift + <` (oltre a `>` / `<` sulle tastiere ISO) superano il limite di `2x` con indicatore visivo nativo sul player.
-- **Resistente a SPA e pubblicità** — ricorda la velocità tra video e ricaricamenti, mantiene sincronizzata la voce del menu principale (`Velocità di riproduzione`), sospende l'applicazione durante gli annunci ripristinandola al termine e rispetta la pressione prolungata 2x (*Speedmaster*).
+- **Resistente a SPA e pubblicità** — avvia le nuove sessioni di YouTube a `1x` conservando la velocità scelta tra video e ricaricamenti nella stessa sessione attiva (configurabile per ogni video o globalmente), mantiene sincronizzata la voce del menu principale (`Velocità di riproduzione`), sospende l'applicazione durante gli annunci ripristinandola al termine e rispetta la pressione prolungata 2x (*Speedmaster*).
 - **Funziona ovunque su YouTube** — `youtube.com`, `m.youtube.com`, Shorts, dirette e video incorporati (`youtube-nocookie.com`).
 
 > [!NOTE]

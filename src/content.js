@@ -46,7 +46,9 @@
     enforceBurstStart: 0,
     currentVideoId: null,
     wasAdPlaying: false,
-    wasSpeedmaster: false,
+    speedmasterActive: false,
+    holdGestureActive: false,
+    speedmasterReleaseTimers: [],
     saveTimer: null,
     bezelTimer: null,
     scanScheduled: false
@@ -131,9 +133,145 @@
   function isSpeedmasterActive(player = getPlayerContainer()) {
     if (!player) return false;
     const el = player.querySelector(".ytp-speedmaster-useredu");
-    if (!el) return false;
+    if (!el || el.hidden || el.getAttribute("aria-hidden") === "true") return false;
     const style = window.getComputedStyle(el);
     return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0;
+  }
+
+  function isSpeedmasterTarget(target) {
+    if (!target || !target.closest) return false;
+    const player = target.closest(".html5-video-player");
+    if (!player || player.id === "inline-preview-player") return false;
+    if (
+      target.closest(
+        ".ytp-chrome-bottom, .ytp-chrome-top, .ytp-settings-menu, .ytp-popup, .ytns-native-root, button, input, select, textarea, a"
+      )
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  function clearSpeedmasterReleaseTimers() {
+    for (const id of state.speedmasterReleaseTimers) {
+      clearTimeout(id);
+    }
+    state.speedmasterReleaseTimers = [];
+  }
+
+  function beginHoldGesture() {
+    if (state.holdGestureActive) return;
+    state.holdGestureActive = true;
+    clearSpeedmasterReleaseTimers();
+  }
+
+  function endHoldGesture() {
+    const hadHold = state.holdGestureActive;
+    state.holdGestureActive = false;
+    if (!hadHold && !state.speedmasterActive) return;
+
+    const checkRelease = () => {
+      if (state.holdGestureActive) return;
+      const player = getPlayerContainer();
+      if (isSpeedmasterActive(player)) return;
+      const wasActive = state.speedmasterActive;
+      state.speedmasterActive = false;
+      if (!wasActive || !settings.enabled) return;
+      const video = getActiveVideo();
+      if (video && !isAdPlaying(player) && Math.abs((video.playbackRate || 1) - state.targetRate) > 0.001) {
+        applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 1200 });
+      }
+    };
+
+    clearSpeedmasterReleaseTimers();
+    state.speedmasterReleaseTimers.push(setTimeout(checkRelease, 90));
+    state.speedmasterReleaseTimers.push(setTimeout(checkRelease, 280));
+  }
+
+  function isYoutubeUrl(rawUrl) {
+    if (!rawUrl) return false;
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase();
+      return (
+        host === "youtube.com" ||
+        host.endsWith(".youtube.com") ||
+        host === "youtube-nocookie.com" ||
+        host.endsWith(".youtube-nocookie.com")
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function getNavigationType() {
+    try {
+      if (typeof performance !== "undefined" && typeof performance.getEntriesByType === "function") {
+        const nav = performance.getEntriesByType("navigation")[0];
+        if (nav && nav.type) return nav.type;
+      }
+    } catch {
+      // Ignore restricted performance API
+    }
+    return "navigate";
+  }
+
+  function readSessionRate() {
+    try {
+      if (typeof sessionStorage === "undefined") return null;
+      const raw = sessionStorage.getItem(S.SESSION_RATE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const rate = S.clampRate(parsed?.rate, S.MIN_ALLOWED_RATE, S.MAX_ALLOWED_RATE);
+      const updatedAt = Number(parsed?.updatedAt);
+      if (rate === null || !Number.isFinite(updatedAt)) return null;
+      if (Date.now() - updatedAt > S.SESSION_RATE_TTL_MS) return null;
+      return rate;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeSessionRate(rate) {
+    try {
+      if (typeof sessionStorage === "undefined") return;
+      sessionStorage.setItem(
+        S.SESSION_RATE_KEY,
+        JSON.stringify({ rate, updatedAt: Date.now() })
+      );
+    } catch {
+      // Ignore sandboxed iframe SecurityError
+    }
+  }
+
+  function clearSessionRate() {
+    try {
+      if (typeof sessionStorage === "undefined") return;
+      sessionStorage.removeItem(S.SESSION_RATE_KEY);
+    } catch {
+      // Ignore sandboxed iframe SecurityError
+    }
+  }
+
+  function clearYoutubeSessionRate() {
+    try {
+      if (typeof sessionStorage === "undefined") return;
+      sessionStorage.removeItem("yt-player-playback-rate");
+    } catch {
+      // Ignore sandboxed iframe SecurityError
+    }
+  }
+
+  function resolveInitialSessionRate() {
+    const saved = readSessionRate();
+    if (saved === null) return null;
+    const navType = getNavigationType();
+    if (navType === "reload" || navType === "back_forward") {
+      return saved;
+    }
+    if (navType === "navigate" && isYoutubeUrl(document.referrer)) {
+      return saved;
+    }
+    return null;
   }
 
   function syncYoutubePlayerRate(player, rate) {
@@ -149,7 +287,16 @@
   }
 
   function schedulePersistRate(rate) {
-    if (!settings.rememberSpeed) return;
+    if (settings.rememberMode === "off") {
+      clearSessionRate();
+      return;
+    }
+    if (settings.rememberMode === "session") {
+      writeSessionRate(rate);
+      return;
+    }
+    // rememberMode === "global"
+    writeSessionRate(rate);
     if (state.saveTimer) clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(() => {
       state.saveTimer = null;
@@ -251,13 +398,31 @@
     video.addEventListener("ratechange", () => {
       if (state.applyingInternally) return;
       const player = video.closest(".html5-video-player") || getPlayerContainer();
-      if (isAdPlaying(player) || isSpeedmasterActive(player)) return;
+      if (player && player.id === "inline-preview-player") return;
+      if (isAdPlaying(player)) return;
 
       const actual = S.roundRate(video.playbackRate || 1);
       if (!settings.enabled) {
         state.targetRate = actual;
         syncAllUI(actual);
         return;
+      }
+
+      // Protect against Speedmaster (hold mouse / hold Space for temporary 2x),
+      // including frame-1 fade-in and fade-out races.
+      const overlayActive = isSpeedmasterActive(player);
+      if (overlayActive || state.speedmasterActive || state.holdGestureActive) {
+        if (Math.abs(actual - 2.0) <= 0.001 && Math.abs(state.targetRate - 2.0) > 0.001) {
+          state.speedmasterActive = true;
+          return;
+        }
+        if (state.speedmasterActive) {
+          if (Math.abs(actual - state.targetRate) <= 0.001) {
+            state.speedmasterActive = false;
+          }
+          return;
+        }
+        if (overlayActive) return;
       }
 
       if (Math.abs(actual - state.targetRate) <= 0.001) {
@@ -283,6 +448,33 @@
         return;
       }
 
+      // Defensive delayed check: if YouTube externally jumped to 2.0x without an
+      // explicit native shortcut, verify Speedmaster didn't trigger right after.
+      if (
+        !allowExternal &&
+        Math.abs(actual - 2.0) <= 0.001 &&
+        Math.abs(state.targetRate - 2.0) > 0.001
+      ) {
+        const prevTarget = state.targetRate;
+        setTimeout(() => {
+          if (isSpeedmasterActive(player) || state.holdGestureActive || state.speedmasterActive) {
+            state.speedmasterActive = true;
+            return;
+          }
+          if (
+            settings.enabled &&
+            state.targetRate === prevTarget &&
+            Math.abs((video.playbackRate || 1) - 2.0) <= 0.001 &&
+            !isAdPlaying(player)
+          ) {
+            state.targetRate = 2.0;
+            schedulePersistRate(2.0);
+            syncAllUI(2.0);
+          }
+        }, 120);
+        return;
+      }
+
       state.targetRate = actual;
       schedulePersistRate(actual);
       syncAllUI(actual);
@@ -291,8 +483,11 @@
     const onMediaReady = () => {
       if (!settings.enabled) return;
       const player = video.closest(".html5-video-player") || getPlayerContainer();
-      if (isAdPlaying(player)) return;
-      if (Math.abs(video.playbackRate - state.targetRate) > 0.001) {
+      if (player && player.id === "inline-preview-player") return;
+      if (isAdPlaying(player) || state.speedmasterActive || state.holdGestureActive || isSpeedmasterActive(player)) {
+        return;
+      }
+      if (Math.abs((video.playbackRate || 1) - state.targetRate) > 0.001) {
         applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 2500 });
       }
     };
@@ -307,7 +502,9 @@
     observedPlayers.add(player);
 
     state.wasAdPlaying = isAdPlaying(player);
-    state.wasSpeedmaster = isSpeedmasterActive(player);
+    if (isSpeedmasterActive(player)) {
+      state.speedmasterActive = true;
+    }
 
     const observer = new MutationObserver(() => {
       const nowAd = isAdPlaying(player);
@@ -317,12 +514,18 @@
         applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 2500 });
       }
 
-      if (state.wasSpeedmaster && !nowSpeedmaster && settings.enabled && state.targetRate > 2.0) {
-        applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 1500 });
+      if (state.speedmasterActive && !nowSpeedmaster && !state.holdGestureActive && settings.enabled) {
+        state.speedmasterActive = false;
+        const video = getActiveVideo();
+        if (video && !nowAd && Math.abs((video.playbackRate || 1) - state.targetRate) > 0.001) {
+          applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 1200 });
+        }
       }
 
       state.wasAdPlaying = nowAd;
-      state.wasSpeedmaster = nowSpeedmaster;
+      if (nowSpeedmaster) {
+        state.speedmasterActive = true;
+      }
     });
 
     observer.observe(player, {
@@ -869,9 +1072,16 @@
     const nextId = getVideoIdFromUrl();
     if (nextId !== state.currentVideoId) {
       state.currentVideoId = nextId;
+      state.speedmasterActive = false;
       if (settings.enabled) {
-        if (!settings.rememberSpeed) {
+        if (settings.rememberMode === "off") {
           state.targetRate = 1.0;
+          clearSessionRate();
+          clearYoutubeSessionRate();
+          syncAllUI(1.0);
+        } else if (settings.rememberMode === "session" && state.targetRate !== 1.0) {
+          // Keep active session timestamp fresh while navigating within YouTube
+          writeSessionRate(state.targetRate);
         }
         state.enforcingUntil = Date.now() + 3000;
       }
@@ -881,7 +1091,15 @@
       if (!settings.enabled) return;
       const video = getActiveVideo();
       const player = getPlayerContainer();
-      if (video && !isAdPlaying(player) && Math.abs(video.playbackRate - state.targetRate) > 0.001) {
+      if (
+        video &&
+        (!player || player.id !== "inline-preview-player") &&
+        !isAdPlaying(player) &&
+        !state.speedmasterActive &&
+        !state.holdGestureActive &&
+        !isSpeedmasterActive(player) &&
+        Math.abs((video.playbackRate || 1) - state.targetRate) > 0.001
+      ) {
         applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 2500 });
       }
     }, 350);
@@ -918,6 +1136,24 @@
           rate,
           audioMutedWarning: S.isAudioMutedByEngine(rate)
         });
+        return;
+      }
+
+      if (msg.type === "YTNS_RESET_SESSION") {
+        clearSessionRate();
+        clearYoutubeSessionRate();
+        const rate = video
+          ? applyRate(1.0, { persist: false, showBezel: false, fromUser: true })
+          : 1.0;
+        if (!video) {
+          state.targetRate = 1.0;
+          syncAllUI(1.0);
+        }
+        sendResponse({
+          ok: true,
+          rate,
+          audioMutedWarning: S.isAudioMutedByEngine(rate)
+        });
       }
     });
   }
@@ -926,11 +1162,24 @@
     settings = await S.loadSettings();
     state.currentVideoId = getVideoIdFromUrl();
 
-    if (settings.enabled && settings.rememberSpeed) {
-      state.targetRate = settings.lastRate;
-    } else {
+    if (!settings.enabled) {
       const video = getActiveVideo();
       state.targetRate = video ? S.roundRate(video.playbackRate || 1) : 1.0;
+    } else if (settings.rememberMode === "global") {
+      state.targetRate = settings.lastRate;
+    } else if (settings.rememberMode === "session") {
+      const sessionRate = resolveInitialSessionRate();
+      if (sessionRate !== null) {
+        state.targetRate = sessionRate;
+      } else {
+        state.targetRate = 1.0;
+        clearSessionRate();
+        clearYoutubeSessionRate();
+      }
+    } else {
+      state.targetRate = 1.0;
+      clearSessionRate();
+      clearYoutubeSessionRate();
     }
 
     setupMessaging();
@@ -943,11 +1192,17 @@
           patch[k] = v.newValue;
         }
         const prevEnabled = settings.enabled;
+        if ("rememberSpeed" in patch && !("rememberMode" in patch)) {
+          patch.rememberMode = patch.rememberSpeed ? "session" : "off";
+        }
         settings = S.sanitizeSettings({ ...settings, ...patch });
 
         if (!settings.enabled && prevEnabled) {
           restoreAllPanels();
         } else if (settings.enabled) {
+          if (settings.rememberMode === "off") {
+            clearSessionRate();
+          }
           scheduleScan();
           syncAllUI(getCurrentRate());
         }
@@ -959,20 +1214,53 @@
     window.addEventListener("yt-page-data-updated", handleNavigation);
     window.addEventListener("popstate", handleNavigation);
 
-    const checkSpeedmasterRelease = () => {
-      if (!settings.enabled || state.targetRate <= 2.0) return;
-      if (state.wasSpeedmaster || isSpeedmasterActive()) {
-        state.wasSpeedmaster = true;
-        setTimeout(() => {
-          if (!isSpeedmasterActive() && state.wasSpeedmaster) {
-            state.wasSpeedmaster = false;
-            applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 1200 });
-          }
-        }, 90);
-      }
-    };
-    window.addEventListener("pointerup", checkSpeedmasterRelease, true);
-    window.addEventListener("keyup", checkSpeedmasterRelease, true);
+    // Track hold-to-2x (Speedmaster) gestures accurately across mouse, touch, and Spacebar
+    window.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.button !== 0) return;
+        if (isSpeedmasterTarget(e.target)) {
+          beginHoldGesture();
+        }
+      },
+      true
+    );
+    window.addEventListener(
+      "touchstart",
+      (e) => {
+        if (isSpeedmasterTarget(e.target)) {
+          beginHoldGesture();
+        }
+      },
+      true
+    );
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code !== "Space" || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (isTypingTarget(e.target)) return;
+        const video = getActiveVideo();
+        if (video && isElementVisible(video)) {
+          beginHoldGesture();
+        }
+      },
+      true
+    );
+    window.addEventListener("pointerup", endHoldGesture, true);
+    window.addEventListener("pointercancel", endHoldGesture, true);
+    window.addEventListener("touchend", endHoldGesture, true);
+    window.addEventListener("touchcancel", endHoldGesture, true);
+    window.addEventListener("contextmenu", endHoldGesture, true);
+    window.addEventListener(
+      "keyup",
+      (e) => {
+        if (!e || !e.code || e.code === "Space") {
+          endHoldGesture();
+        }
+      },
+      true
+    );
+    window.addEventListener("blur", endHoldGesture);
 
     document.addEventListener(
       "click",
@@ -1004,8 +1292,22 @@
 
     scanDom();
 
-    if (settings.enabled && settings.rememberSpeed && state.targetRate !== 1.0) {
-      applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 3000 });
+    if (settings.enabled) {
+      const video = getActiveVideo();
+      const player = getPlayerContainer();
+      if (state.targetRate !== 1.0) {
+        applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 3000 });
+      } else {
+        state.enforcingUntil = Date.now() + 2500;
+        if (
+          video &&
+          (!player || player.id !== "inline-preview-player") &&
+          !isAdPlaying(player) &&
+          Math.abs((video.playbackRate || 1) - 1.0) > 0.001
+        ) {
+          applyRate(1.0, { persist: false, fromUser: false, enforceMs: 2500 });
+        }
+      }
     }
   }
 

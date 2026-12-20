@@ -140,7 +140,7 @@ assert.equal(S.isAudioMutedByGecko(4.0), false);
 assert.equal(S.isAudioMutedByGecko(4.05), true);
 assert.equal(S.isAudioMutedByGecko(0.2), true);
 
-// sanitizeSettings
+// sanitizeSettings & rememberMode migration
 const sanitized = S.sanitizeSettings({
   maxSpeed: 50,
   minSpeed: 0.01,
@@ -150,6 +150,15 @@ const sanitized = S.sanitizeSettings({
 assert.equal(sanitized.maxSpeed, 16);
 assert.equal(sanitized.minSpeed, 0.1);
 assert.deepEqual([...sanitized.presets], [1, 2, 3]);
+assert.equal(sanitized.rememberMode, "session");
+assert.equal(sanitized.rememberSpeed, true);
+
+// Legacy v1.0.0–v1.2.0 migration
+assert.equal(S.sanitizeSettings({ rememberSpeed: true, lastRate: 2 }).rememberMode, "session");
+assert.equal(S.sanitizeSettings({ rememberSpeed: false }).rememberMode, "off");
+assert.equal(S.sanitizeSettings({ rememberSpeed: false }).rememberSpeed, false);
+assert.equal(S.sanitizeSettings({ rememberMode: "global" }).rememberMode, "global");
+assert.equal(S.sanitizeSettings({ rememberMode: "invalid" }).rememberMode, "session");
 
 // 3. Simulated DOM integration tests for BOTH Firefox (browser.*) and Chromium (chrome.*)
 class MiniClassList {
@@ -410,8 +419,22 @@ async function runDomSuite(engine) {
   };
   mockWindow.top = mockWindow;
 
+  const sessionMap = new Map();
+  const mockSessionStorage = {
+    getItem(k) {
+      return sessionMap.has(k) ? sessionMap.get(k) : null;
+    },
+    setItem(k, v) {
+      sessionMap.set(k, String(v));
+    },
+    removeItem(k) {
+      sessionMap.delete(k);
+    }
+  };
+
   const mockDoc = {
     documentElement: { lang: "es-ES" },
+    referrer: "",
     body: docBody,
     createElement(tag) {
       return new MiniEl(tag);
@@ -501,10 +524,28 @@ async function runDomSuite(engine) {
         }
       };
 
+  let nowOffset = 0;
+  const FakeDate = class extends Date {
+    constructor(...args) {
+      if (args.length === 0) super(Date.now() + nowOffset);
+      else super(...args);
+    }
+    static now() {
+      return Date.now() + nowOffset;
+    }
+  };
+
   const sandbox = {
     globalThis: {},
+    Date: FakeDate,
     window: mockWindow,
     document: mockDoc,
+    sessionStorage: mockSessionStorage,
+    performance: {
+      getEntriesByType(type) {
+        return type === "navigation" ? [{ type: "navigate" }] : [];
+      }
+    },
     navigator: {
       language: "es-ES",
       userAgent: isGecko
@@ -624,7 +665,401 @@ async function runDomSuite(engine) {
   assert.equal(origDisplay.getAttribute("data-ytns-hidden"), null);
 }
 
+// 4. Dedicated tests for per-session persistence, account switching, and Speedmaster race conditions
+async function createIsolatedTab({
+  engine = "gecko",
+  initialStorage = {},
+  sessionMap = new Map(),
+  navType = "navigate",
+  referrer = "",
+  initialVideoRate = 1.0,
+  videoId = "VIDEO_ONE"
+} = {}) {
+  const isGecko = engine === "gecko";
+  const docBody = new MiniEl("body");
+  const moviePlayer = new MiniEl("div", "movie_player", "html5-video-player");
+  const video = new MiniEl("video", "", "video-stream html5-main-video");
+  video.playbackRate = initialVideoRate;
+  const speedmasterEl = new MiniEl("div", "", "ytp-speedmaster-useredu");
+  moviePlayer.append(video, speedmasterEl);
+  docBody.appendChild(moviePlayer);
+
+  let speedmasterStyle = { display: "none", visibility: "hidden", opacity: "0" };
+  let storageStore = { ...initialStorage };
+  const storageListeners = [];
+  const windowListeners = new Map();
+  let runtimeMessageListener = null;
+
+  class FakeMutationObserver {
+    constructor(cb) {
+      this.cb = cb;
+    }
+    observe() {}
+  }
+
+  const mockWindow = {
+    addEventListener(type, fn) {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(fn);
+    },
+    dispatchEvent(ev) {
+      for (const fn of windowListeners.get(ev.type) || []) fn(ev);
+    },
+    getComputedStyle(el) {
+      if (el === speedmasterEl) return speedmasterStyle;
+      return { display: "block", visibility: "visible", opacity: "1" };
+    }
+  };
+  mockWindow.top = mockWindow;
+
+  const mockSessionStorage = {
+    getItem(k) {
+      return sessionMap.has(k) ? sessionMap.get(k) : null;
+    },
+    setItem(k, v) {
+      sessionMap.set(k, String(v));
+    },
+    removeItem(k) {
+      sessionMap.delete(k);
+    }
+  };
+
+  const mockDoc = {
+    documentElement: { lang: "es-ES" },
+    referrer,
+    body: docBody,
+    createElement(tag) {
+      return new MiniEl(tag);
+    },
+    createElementNS(_ns, tag) {
+      return new MiniEl(tag);
+    },
+    getElementById(id) {
+      return id === "movie_player" ? moviePlayer : null;
+    },
+    querySelector(sel) {
+      return docBody.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return docBody.querySelectorAll(sel);
+    },
+    addEventListener() {}
+  };
+
+  function emitStorageSet(data) {
+    const changes = {};
+    for (const [k, v] of Object.entries(data)) {
+      if (storageStore[k] !== v) {
+        changes[k] = { oldValue: storageStore[k], newValue: v };
+        storageStore[k] = v;
+      }
+    }
+    for (const fn of storageListeners) fn(changes, "local");
+  }
+
+  const extNamespace = isGecko
+    ? {
+        browser: {
+          storage: {
+            local: {
+              async get(defaults) {
+                return { ...defaults, ...storageStore };
+              },
+              async set(data) {
+                emitStorageSet(data);
+              }
+            },
+            onChanged: {
+              addListener(fn) {
+                storageListeners.push(fn);
+              }
+            }
+          },
+          runtime: {
+            onMessage: {
+              addListener(fn) {
+                runtimeMessageListener = fn;
+              }
+            }
+          }
+        }
+      }
+    : {
+        chrome: {
+          storage: {
+            local: {
+              get(defaults, cb) {
+                const res = { ...defaults, ...storageStore };
+                if (cb) cb(res);
+                return Promise.resolve(res);
+              },
+              set(data, cb) {
+                emitStorageSet(data);
+                if (cb) cb();
+                return Promise.resolve();
+              }
+            },
+            onChanged: {
+              addListener(fn) {
+                storageListeners.push(fn);
+              }
+            }
+          },
+          runtime: {
+            lastError: null,
+            onMessage: {
+              addListener(fn) {
+                runtimeMessageListener = fn;
+              }
+            }
+          }
+        }
+      };
+
+  const mockLocation = {
+    href: `https://www.youtube.com/watch?v=${videoId}`,
+    pathname: "/watch",
+    search: `?v=${videoId}`
+  };
+
+  let nowOffset = 0;
+  const FakeDate = class extends Date {
+    constructor(...args) {
+      if (args.length === 0) super(Date.now() + nowOffset);
+      else super(...args);
+    }
+    static now() {
+      return Date.now() + nowOffset;
+    }
+  };
+
+  const sandbox = {
+    globalThis: {},
+    Date: FakeDate,
+    window: mockWindow,
+    document: mockDoc,
+    sessionStorage: mockSessionStorage,
+    performance: {
+      getEntriesByType(type) {
+        return type === "navigation" ? [{ type: navType }] : [];
+      }
+    },
+    navigator: {
+      language: "es-ES",
+      userAgent: isGecko
+        ? "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+        : "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+    },
+    location: mockLocation,
+    URL,
+    MutationObserver: FakeMutationObserver,
+    requestAnimationFrame: (fn) => fn(),
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    ...extNamespace
+  };
+  sandbox.globalThis = sandbox;
+
+  vm.runInNewContext(sharedSrc, sandbox);
+  vm.runInNewContext(contentSrc, sandbox);
+  await new Promise((r) => setTimeout(r, 20));
+
+  function sendMsg(msg) {
+    let reply = null;
+    runtimeMessageListener(msg, null, (r) => {
+      reply = r;
+    });
+    return reply;
+  }
+
+  return {
+    video,
+    moviePlayer,
+    mockWindow,
+    mockLocation,
+    sessionMap,
+    getStorage: () => storageStore,
+    emitStorageSet,
+    setSpeedmasterStyle: (s) => {
+      speedmasterStyle = s;
+    },
+    advanceNow: (ms) => {
+      nowOffset += ms;
+    },
+    sendMsg
+  };
+}
+
+async function runSessionAndSpeedmasterSuite(engine) {
+  // A. Fresh tab ignores stale legacy storage.local.lastRate=2 and resets stale YouTube 2x to 1x
+  const staleSession = new Map([["yt-player-playback-rate", '{"data":"2"}']]);
+  const tabA = await createIsolatedTab({
+    engine,
+    initialStorage: { rememberSpeed: true, lastRate: 2.0 },
+    sessionMap: staleSession,
+    navType: "navigate",
+    referrer: "",
+    initialVideoRate: 2.0
+  });
+  assert.equal(tabA.video.playbackRate, 1.0, `[${engine}] Fresh session must reset stale 2x to 1.0x`);
+  assert.equal(tabA.sendMsg({ type: "YTNS_GET_STATE" }).rate, 1.0);
+  assert.equal(staleSession.has("yt-player-playback-rate"), false, `[${engine}] Stale YT session rate must be cleared`);
+
+  // B. Active session preserves speed across SPA navigation and F5 reload without polluting storage.local
+  tabA.sendMsg({ type: "YTNS_SET_RATE", rate: 2.5 });
+  assert.equal(tabA.video.playbackRate, 2.5);
+  assert.equal(tabA.getStorage().lastRate, 2.0, `[${engine}] session mode must NOT overwrite storage.local.lastRate`);
+
+  tabA.mockLocation.href = "https://www.youtube.com/watch?v=VIDEO_TWO";
+  tabA.mockLocation.search = "?v=VIDEO_TWO";
+  tabA.video.playbackRate = 1.0;
+  tabA.mockWindow.dispatchEvent({ type: "yt-navigate-finish" });
+  tabA.video.dispatchEvent({ type: "loadedmetadata" });
+  assert.equal(tabA.video.playbackRate, 2.5, `[${engine}] Active session must preserve 2.5x across SPA videos`);
+
+  // Same tab reload (F5) keeps 2.5x
+  const reloadedTab = await createIsolatedTab({
+    engine,
+    initialStorage: { rememberMode: "session", lastRate: 1.0 },
+    sessionMap: tabA.sessionMap,
+    navType: "reload",
+    referrer: ""
+  });
+  assert.equal(reloadedTab.video.playbackRate, 2.5, `[${engine}] Reload in same session must keep 2.5x`);
+
+  // C. New tab starts at 1.0x; switching Google account starts at 1.0x; restored tab (empty referrer) starts at 1.0x
+  const newTab = await createIsolatedTab({
+    engine,
+    initialStorage: { rememberMode: "session", lastRate: 2.0 },
+    sessionMap: new Map(),
+    navType: "navigate",
+    referrer: ""
+  });
+  assert.equal(newTab.video.playbackRate, 1.0, `[${engine}] Brand-new tab must start at 1.0x`);
+
+  const accountSwitchSession = new Map(tabA.sessionMap);
+  const switchedAccountTab = await createIsolatedTab({
+    engine,
+    initialStorage: { rememberMode: "session", lastRate: 2.0 },
+    sessionMap: accountSwitchSession,
+    navType: "navigate",
+    referrer: "https://accounts.google.com/AccountChooser",
+    initialVideoRate: 2.0
+  });
+  assert.equal(switchedAccountTab.video.playbackRate, 1.0, `[${engine}] Account switch must reset to 1.0x`);
+  assert.equal(accountSwitchSession.has(S.SESSION_RATE_KEY), false);
+
+  const restoredTabSession = new Map(tabA.sessionMap);
+  const restoredTab = await createIsolatedTab({
+    engine,
+    initialStorage: { rememberMode: "session", lastRate: 2.0 },
+    sessionMap: restoredTabSession,
+    navType: "navigate",
+    referrer: "",
+    initialVideoRate: 2.0
+  });
+  assert.equal(restoredTab.video.playbackRate, 1.0, `[${engine}] Restored tab without YT referrer must reset to 1.0x`);
+
+  // D. rememberMode "off" resets to 1.0x on every video switch in the same tab
+  const offTab = await createIsolatedTab({
+    engine,
+    initialStorage: { rememberMode: "off", lastRate: 2.0 }
+  });
+  offTab.sendMsg({ type: "YTNS_SET_RATE", rate: 1.75 });
+  assert.equal(offTab.video.playbackRate, 1.75);
+  offTab.mockLocation.href = "https://www.youtube.com/watch?v=VIDEO_THREE";
+  offTab.mockLocation.search = "?v=VIDEO_THREE";
+  offTab.mockWindow.dispatchEvent({ type: "yt-navigate-finish" });
+  offTab.video.dispatchEvent({ type: "loadedmetadata" });
+  assert.equal(offTab.video.playbackRate, 1.0, `[${engine}] Off mode must reset to 1.0x on next video`);
+
+  // E. rememberMode "global" persists lastRate to storage.local for new tabs
+  const sharedLocalStorage = { rememberMode: "global", lastRate: 1.0 };
+  const globalTab1 = await createIsolatedTab({
+    engine,
+    initialStorage: sharedLocalStorage
+  });
+  globalTab1.sendMsg({ type: "YTNS_SET_RATE", rate: 1.75 });
+  await new Promise((r) => setTimeout(r, 320));
+  assert.equal(globalTab1.getStorage().lastRate, 1.75);
+  const globalTab2 = await createIsolatedTab({
+    engine,
+    initialStorage: globalTab1.getStorage(),
+    sessionMap: new Map()
+  });
+  assert.equal(globalTab2.video.playbackRate, 1.75, `[${engine}] Global mode must restore 1.75x in new tab`);
+
+  // F1. Speedmaster (hold mouse/Space for 2x) race: rate=2 fires BEFORE overlay is visible,
+  // and release fires WHILE overlay is still fading out -> must NOT hijack speed to 2x!
+  const smTab = await createIsolatedTab({ engine });
+  smTab.mockWindow.dispatchEvent({ type: "pointerdown", button: 0, target: smTab.video });
+  // YouTube sets playbackRate = 2 BEFORE .ytp-speedmaster-useredu has opacity > 0
+  smTab.video.playbackRate = 2.0;
+  smTab.video.dispatchEvent({ type: "ratechange" });
+  assert.equal(smTab.sendMsg({ type: "YTNS_GET_STATE" }).rate, 1.0, `[${engine}] Speedmaster press must not hijack targetRate to 2x`);
+  assert.equal(smTab.sessionMap.has(S.SESSION_RATE_KEY), false, `[${engine}] Speedmaster press must not persist 2x`);
+  // Overlay fades in, then user releases while overlay is still fading out (opacity > 0)
+  smTab.setSpeedmasterStyle({ display: "flex", visibility: "visible", opacity: "1" });
+  smTab.mockWindow.dispatchEvent({ type: "pointerup", button: 0, target: smTab.video });
+  smTab.video.playbackRate = 1.0;
+  smTab.video.dispatchEvent({ type: "ratechange" });
+  smTab.setSpeedmasterStyle({ display: "none", visibility: "hidden", opacity: "0" });
+  await new Promise((r) => setTimeout(r, 320));
+  smTab.video.dispatchEvent({ type: "play" });
+  assert.equal(smTab.video.playbackRate, 1.0, `[${engine}] After Speedmaster release, video must stay 1.0x`);
+  assert.equal(smTab.sendMsg({ type: "YTNS_GET_STATE" }).rate, 1.0);
+
+  // F2. Spacebar Speedmaster while at 1.25x restores 1.25x on release
+  const smTab2 = await createIsolatedTab({ engine });
+  smTab2.sendMsg({ type: "YTNS_SET_RATE", rate: 1.25 });
+  smTab2.advanceNow(4000);
+  smTab2.mockWindow.dispatchEvent({ type: "keydown", code: "Space", target: smTab2.video });
+  smTab2.video.playbackRate = 2.0;
+  smTab2.video.dispatchEvent({ type: "ratechange" });
+  setTimeout(() => {
+    smTab2.setSpeedmasterStyle({ display: "flex", visibility: "visible", opacity: "1" });
+  }, 30);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(smTab2.sendMsg({ type: "YTNS_GET_STATE" }).rate, 1.25, `[${engine}] Space Speedmaster must keep targetRate 1.25x`);
+  smTab2.setSpeedmasterStyle({ display: "none", visibility: "hidden", opacity: "0" });
+  smTab2.mockWindow.dispatchEvent({ type: "keyup", code: "Space", target: smTab2.video });
+  await new Promise((r) => setTimeout(r, 140));
+  assert.equal(smTab2.video.playbackRate, 1.25, `[${engine}] Releasing Space Speedmaster must restore 1.25x even if YouTube stayed at 2x`);
+
+  // F2b. Deferred Speedmaster check WITHOUT pointerdown/keydown after enforcingUntil expired
+  const smTabDeferred = await createIsolatedTab({ engine });
+  smTabDeferred.advanceNow(4000);
+  smTabDeferred.video.playbackRate = 2.0;
+  smTabDeferred.video.dispatchEvent({ type: "ratechange" });
+  setTimeout(() => {
+    smTabDeferred.setSpeedmasterStyle({ display: "flex", visibility: "visible", opacity: "1" });
+  }, 30);
+  await new Promise((r) => setTimeout(r, 170));
+  assert.equal(smTabDeferred.sendMsg({ type: "YTNS_GET_STATE" }).rate, 1.0, `[${engine}] Deferred check must catch late Speedmaster overlay`);
+  assert.equal(smTabDeferred.sessionMap.has(S.SESSION_RATE_KEY), false);
+
+  // F3. Speedmaster while watching at 3.0x restores 3.0x on release
+  const smTab3 = await createIsolatedTab({ engine });
+  smTab3.sendMsg({ type: "YTNS_SET_RATE", rate: 3.0 });
+  smTab3.mockWindow.dispatchEvent({ type: "keydown", code: "Space", target: smTab3.video });
+  smTab3.video.playbackRate = 2.0;
+  smTab3.video.dispatchEvent({ type: "ratechange" });
+  assert.equal(smTab3.video.playbackRate, 2.0, `[${engine}] Speedmaster while at 3x should allow temporary 2x`);
+  smTab3.mockWindow.dispatchEvent({ type: "keyup", code: "Space", target: smTab3.video });
+  await new Promise((r) => setTimeout(r, 140));
+  assert.equal(smTab3.video.playbackRate, 3.0, `[${engine}] Releasing Speedmaster at 3x must restore 3.0x`);
+
+  // G. YTNS_RESET_SESSION clears session rate and returns to 1.0x
+  smTab3.sendMsg({ type: "YTNS_RESET_SESSION" });
+  assert.equal(smTab3.video.playbackRate, 1.0);
+  assert.equal(smTab3.sessionMap.has(S.SESSION_RATE_KEY), false);
+}
+
 await runDomSuite("gecko");
 await runDomSuite("chromium");
+await runSessionAndSpeedmasterSuite("gecko");
+await runSessionAndSpeedmasterSuite("chromium");
 
-console.log("ALL TESTS PASSED (Gecko + Chromium)!");
+console.log("ALL TESTS PASSED (Gecko + Chromium, incl. Session & Speedmaster)!");

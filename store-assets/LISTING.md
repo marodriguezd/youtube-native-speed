@@ -64,7 +64,7 @@ KEY FEATURES
 • Customizable Presets: defaults to 1.0 (Normal), 1.25, 1.5, 2.0, 3.0, 4.0; configure up to 8 presets from the toolbar popup.
 • Unlocked Keyboard Shortcuts: Shift + > and Shift + < step past 2x with a crisp native-style player notification.
 • Mouse Wheel Control: scroll over the speed panel to fine-tune playback speed.
-• SPA & Ad Resilient: remembers your speed across videos, updates the main Playback speed menu row, restores speed after ads, and respects hold-to-2x.
+• SPA & Ad Resilient: starts new YouTube sessions cleanly at 1x while keeping your chosen speed within the active session (or per-video / always via settings), updates the main Playback speed menu row, restores speed after ads, and respects hold-to-2x.
 • Privacy First & Open Source: zero tracking, zero external network requests, zero background scripts, licensed under GNU GPL-3.0.
 
 Note for Firefox / Gecko browsers: Gecko automatically mutes HTML5 audio outside 0.25x – 4.00x. The extension still allows speeds up to 16.00x and shows a subtle muted-speaker indicator when outside the audible range.
@@ -84,7 +84,7 @@ FUNCIONES PRINCIPALES
 • Presets configurables: por defecto 1,0 (Normal), 1,25, 1,5, 2,0, 3,0, 4,0; configura hasta 8 accesos rápidos desde el icono de la barra.
 • Atajos sin tope: Shift + > y Shift + < superan 2x con aviso visual nativo en el reproductor.
 • Rueda del ratón: gira la rueda sobre el panel para afinar la velocidad.
-• Resistente a SPA y anuncios: recuerda la velocidad entre vídeos, mantiene sincronizado el menú principal, restaura tras anuncios y respeta el mantener pulsado para 2x.
+• Resistente a SPA y anuncios: empieza las sesiones nuevas de YouTube a 1x y conserva tu velocidad durante la sesión activa (configurable a «cada vídeo» o «siempre»), sincroniza el menú principal, restaura tras anuncios y respeta el mantener pulsado para 2x.
 • Privacidad y código abierto: cero rastreo, cero peticiones externas, sin scripts en segundo plano y licencia GNU GPL-3.0.
 
 Nota para Firefox / Gecko: el motor Gecko silencia automáticamente el audio HTML5 fuera de 0.25x – 4.00x. La extensión permite igualmente llegar hasta 16.00x mostrando un icono discreto de audio silenciado.

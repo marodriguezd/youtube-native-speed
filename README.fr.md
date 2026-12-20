@@ -37,7 +37,7 @@ La plupart des extensions de vitesse injectent des badges flottants ou des barre
 - **Contrôle de précision** — pas par défaut de `0.05x` via le curseur, les boutons `−` / `+` (avec répétition en maintenant appuyé) ou la molette de la souris sur le panneau.
 - **Préréglages personnalisables** — `1,0` (*Normal*), `1,25`, `1,5`, `2,0`, `3,0`, `4,0` par défaut sur une seule ligne ; jusqu'à 8 raccourcis configurables depuis la fenêtre popup.
 - **Raccourcis clavier débloqués** — `Shift + >` / `Shift + <` (ainsi que `>` / `<` sur claviers ISO) dépassent la limite de `2x` avec un indicateur visuel natif sur le lecteur.
-- **Résistant à la navigation SPA et aux publicités** — mémorise votre vitesse entre les vidéos et les rechargements, synchronise la ligne du menu principal (`Vitesse de lecture`), suspend le forçage pendant les publicités avant de rétablir votre vitesse et respecte l'appui long 2x (*Speedmaster*).
+- **Résistant à la navigation SPA et aux publicités** — démarre chaque nouvelle session YouTube à `1x` tout en conservant votre vitesse entre vidéos et rechargements dans la session active (configurable par vidéo ou globalement), synchronise la ligne du menu principal (`Vitesse de lecture`), suspend le forçage pendant les publicités avant de rétablir votre vitesse et respecte l'appui long 2x (*Speedmaster*).
 - **Fonctionne partout sur YouTube** — `youtube.com`, `m.youtube.com`, Shorts, directs et lecteurs intégrés (`youtube-nocookie.com`).
 
 > [!NOTE]

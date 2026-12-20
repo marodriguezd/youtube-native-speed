@@ -37,7 +37,7 @@ Die meisten Geschwindigkeitserweiterungen blenden schwebende Overlays oder zusä
 - **Feinsteuerung** — standardmäßige `0.05x`-Schritte per Schieberegler, `−` / `+`-Tasten (mit Gedrückthalten) oder Mausrad über dem Panel.
 - **Anpassbare Presets** — standardmäßig `1,0` (*Normal*), `1,25`, `1,5`, `2,0`, `3,0`, `4,0` in einer Zeile; bis zu 8 Werte im Popup frei konfigurierbar.
 - **Tastenkürzel ohne 2x-Sperre** — `Shift + >` / `Shift + <` (sowie `>` / `<` auf ISO-Tastaturen) überschreiten `2x` mit nativer Einblendung im Player.
-- **Stabil bei SPA-Wechseln & Werbung** — merkt sich deine Geschwindigkeit über Videos und Neuladen hinweg, aktualisiert die Hauptmenü-Zeile (`Wiedergabegeschwindigkeit`), pausiert während Werbung und stellt deine Geschwindigkeit danach wieder her und respektiert *Gedrückthalten für 2x* (*Speedmaster*).
+- **Stabil bei SPA-Wechseln & Werbung** — startet neue YouTube-Sitzungen bei `1x` und merkt sich deine Geschwindigkeit über Videos und Neuladen innerhalb der aktiven Sitzung (optional pro Video zurücksetzen oder global merken), aktualisiert die Hauptmenü-Zeile (`Wiedergabegeschwindigkeit`), pausiert während Werbung und stellt deine Geschwindigkeit danach wieder her und respektiert *Gedrückthalten für 2x* (*Speedmaster*).
 - **Überall auf YouTube nutzbar** — `youtube.com`, `m.youtube.com`, Shorts, Livestreams und `youtube-nocookie.com`-Einbettungen.
 
 > [!NOTE]
