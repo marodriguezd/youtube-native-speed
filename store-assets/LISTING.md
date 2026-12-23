@@ -58,7 +58,7 @@ Desbloquea el panel nativo de velocidad de YouTube más allá de 2x con edición
 Native Speed for YouTube upgrades YouTube's built-in Playback speed panel directly inside the player's gear menu — giving you a clean, native Premium-style experience without floating overlays blocking your video.
 
 KEY FEATURES
-• Native YouTube UI: keeps YouTube's dark-glass slider, − / + buttons (0.05x steps with hold-to-repeat), and single-row pill presets.
+• Native YouTube UI (Watch & Shorts): upgrades both the standard player's gear menu and YouTube Shorts' native speed sheet (light & dark theme), keeping YouTube's slider, − / + buttons (0.05x steps with hold-to-repeat), and single-row pill presets.
 • Beyond 2x (up to 16x): defaults to 0.25x – 4.00x (like YouTube Premium) and scales up to 16.00x via settings or direct typing.
 • Direct Inline Speed Editing: click the centered speed readout (e.g. 2.00x) to type any exact rate (2.35, 3.5, 6, 10...) and press Enter.
 • Customizable Presets: defaults to 1.0 (Normal), 1.25, 1.5, 2.0, 3.0, 4.0; configure up to 8 presets from the toolbar popup.
@@ -78,7 +78,7 @@ Disclaimer: Independent open-source project, not affiliated with or endorsed by 
 Native Speed for YouTube mejora directamente el panel nativo «Velocidad de reproducción» dentro del engranaje de YouTube — ofreciendo una experiencia limpia estilo Premium sin recuadros flotantes que tapen el vídeo.
 
 FUNCIONES PRINCIPALES
-• Interfaz 100 % nativa: conserva el panel oscuro translúcido de YouTube, el slider blanco, los botones − / + (pasos de 0.05x con repetición al mantener) y los chips rápidos en una sola fila.
+• Interfaz 100 % nativa (vídeos y Shorts): mejora tanto el panel del engranaje en vídeos normales como el panel flotante de YouTube Shorts (en tema claro y oscuro), conservando el slider, los botones − / + (pasos de 0.05x con repetición al mantener) y los chips rápidos en una sola fila.
 • Sin límite de 2x (hasta 16x): rango por defecto de 0.25x – 4.00x (como YouTube Premium), ampliable hasta 16.00x desde el popup o escribiendo directamente.
 • Edición directa inline: haz clic sobre el número central (p. ej. 2.00x) para escribir cualquier velocidad exacta (2,35, 3.5, 6, 10...) y pulsa Enter.
 • Presets configurables: por defecto 1,0 (Normal), 1,25, 1,5, 2,0, 3,0, 4,0; configura hasta 8 accesos rápidos desde el icono de la barra.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Native Speed for YouTube",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Unlock YouTube's native playback speed slider beyond 2x with inline editing, custom presets, and unlocked shortcuts.",
   "homepage_url": "https://github.com/marodriguezd/youtube-native-speed",
   "minimum_chrome_version": "109",

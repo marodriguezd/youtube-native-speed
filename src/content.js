@@ -17,7 +17,7 @@
         : null;
 
   const SPEED_LABEL_REGEX =
-    /^(velocidad de reproducci[oó]n|playback speed|vitesse de lecture|wiedergabegeschwindigkeit|velocit[aà] di riproduzione|velocidade da reprodu[cç][aã]o|재생 속도|再生速度)$/i;
+    /^(velocidad de reproducci[oó]n|playback speed|vitesse de lecture|wiedergabegeschwindigkeit|velocit[aà] di riproduzione|velocidade da reprodu[cç][aã]o|скорость воспроизведения|재생 속도|再生速度|播放速度|播放速率)$/i;
 
   const SPEED_SVG_PREFIXES = ["M12 1c1.44", "M10,8v8l6-4", "M10 8v8l6-4"];
 
@@ -56,10 +56,15 @@
 
   const boundVideos = new WeakSet();
   const observedPlayers = new WeakSet();
+  const observedSpeedmasters = new WeakSet();
   const upgradedPanels = new Set();
 
   function getLocale() {
     return document.documentElement.lang || navigator.language || "es";
+  }
+
+  function isShortsPath() {
+    return /^\/shorts(\/|$)/.test(location.pathname);
   }
 
   function getVideoIdFromUrl() {
@@ -86,11 +91,15 @@
   }
 
   function getPlayerContainer() {
-    if (location.pathname.startsWith("/shorts/")) {
-      const activeReel = document.querySelector("ytd-reel-video-renderer[is-active] .html5-video-player");
-      if (activeReel) return activeReel;
+    if (isShortsPath()) {
       const shortsPlayer = document.getElementById("shorts-player");
+      if (shortsPlayer && isElementVisible(shortsPlayer)) return shortsPlayer;
+      const activeReel = document.querySelector("ytd-reel-video-renderer[is-active] .html5-video-player");
+      if (activeReel && isElementVisible(activeReel)) return activeReel;
       if (shortsPlayer) return shortsPlayer;
+      if (activeReel) return activeReel;
+      const anyReelPlayer = document.querySelector("ytd-reel-video-renderer .html5-video-player");
+      if (anyReelPlayer) return anyReelPlayer;
     }
 
     const moviePlayer = document.getElementById("movie_player");
@@ -98,21 +107,23 @@
 
     const players = document.querySelectorAll(".html5-video-player");
     for (const p of players) {
-      if (isElementVisible(p)) return p;
+      if (p.id !== "inline-preview-player" && isElementVisible(p)) return p;
     }
     return moviePlayer || players[0] || null;
   }
 
   function getActiveVideo() {
-    if (location.pathname.startsWith("/shorts/")) {
-      const activeShortsVideo = document.querySelector("ytd-reel-video-renderer[is-active] video");
-      if (activeShortsVideo) return activeShortsVideo;
-    }
-
     const player = getPlayerContainer();
     if (player) {
       const mainVideo = player.querySelector("video.html5-main-video") || player.querySelector("video");
       if (mainVideo) return mainVideo;
+    }
+
+    if (isShortsPath()) {
+      const activeShortsVideo =
+        document.querySelector("ytd-reel-video-renderer[is-active] video") ||
+        document.querySelector("ytd-reel-video-renderer video");
+      if (activeShortsVideo) return activeShortsVideo;
     }
 
     const videos = document.querySelectorAll("video");
@@ -132,10 +143,15 @@
 
   function isSpeedmasterActive(player = getPlayerContainer()) {
     if (!player) return false;
-    const el = player.querySelector(".ytp-speedmaster-useredu");
-    if (!el || el.hidden || el.getAttribute("aria-hidden") === "true") return false;
-    const style = window.getComputedStyle(el);
-    return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0;
+    const overlays = player.querySelectorAll(".ytp-speedmaster-useredu, .ytp-speedmaster-overlay");
+    for (const el of overlays) {
+      if (!el || el.hidden || el.getAttribute("aria-hidden") === "true") continue;
+      const style = window.getComputedStyle(el);
+      if (style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function isSpeedmasterTarget(target) {
@@ -144,7 +160,7 @@
     if (!player || player.id === "inline-preview-player") return false;
     if (
       target.closest(
-        ".ytp-chrome-bottom, .ytp-chrome-top, .ytp-settings-menu, .ytp-popup, .ytns-native-root, button, input, select, textarea, a"
+        ".ytp-chrome-bottom, .ytp-chrome-top, .ytp-settings-menu, .ytp-popup, .ytns-native-root, variable-speed-controller-view-model, yt-sheet-view-model, tp-yt-iron-dropdown, button, input, select, textarea, a"
       )
     ) {
       return false;
@@ -397,6 +413,7 @@
 
     video.addEventListener("ratechange", () => {
       if (state.applyingInternally) return;
+      if (video !== getActiveVideo()) return;
       const player = video.closest(".html5-video-player") || getPlayerContainer();
       if (player && player.id === "inline-preview-player") return;
       if (isAdPlaying(player)) return;
@@ -482,6 +499,8 @@
 
     const onMediaReady = () => {
       if (!settings.enabled) return;
+      if (video !== getActiveVideo()) return;
+      syncNavigationVideoId();
       const player = video.closest(".html5-video-player") || getPlayerContainer();
       if (player && player.id === "inline-preview-player") return;
       if (isAdPlaying(player) || state.speedmasterActive || state.holdGestureActive || isSpeedmasterActive(player)) {
@@ -495,10 +514,61 @@
     video.addEventListener("loadedmetadata", onMediaReady);
     video.addEventListener("loadeddata", onMediaReady);
     video.addEventListener("play", onMediaReady);
+
+    // If a newly discovered active player video (e.g. SPA switch to Shorts) is already ready
+    // during an active session or navigation enforcement window, apply targetRate immediately.
+    if (settings.enabled && video === getActiveVideo()) {
+      const player = video.closest(".html5-video-player") || getPlayerContainer();
+      if (
+        (!player || player.id !== "inline-preview-player") &&
+        !isAdPlaying(player) &&
+        !state.speedmasterActive &&
+        !state.holdGestureActive &&
+        !isSpeedmasterActive(player) &&
+        Math.abs((video.playbackRate || 1) - state.targetRate) > 0.001 &&
+        (state.targetRate !== 1.0 || Date.now() < state.enforcingUntil)
+      ) {
+        applyRate(state.targetRate, { persist: false, fromUser: false, enforceMs: 2500 });
+      }
+    }
+  }
+
+  function handleSpeedmasterMutation(player) {
+    const nowAd = isAdPlaying(player);
+    const nowSpeedmaster = isSpeedmasterActive(player);
+
+    if (state.speedmasterActive && !nowSpeedmaster && !state.holdGestureActive && settings.enabled) {
+      state.speedmasterActive = false;
+      const video = getActiveVideo();
+      if (video && !nowAd && Math.abs((video.playbackRate || 1) - state.targetRate) > 0.001) {
+        applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 1200 });
+      }
+    }
+
+    if (nowSpeedmaster) {
+      state.speedmasterActive = true;
+    }
+  }
+
+  function observePlayerSpeedmasters(player) {
+    if (!player) return;
+    const overlays = player.querySelectorAll(".ytp-speedmaster-useredu, .ytp-speedmaster-overlay");
+    for (const overlay of overlays) {
+      if (observedSpeedmasters.has(overlay)) continue;
+      observedSpeedmasters.add(overlay);
+      const smObserver = new MutationObserver(() => handleSpeedmasterMutation(player));
+      smObserver.observe(overlay, {
+        attributes: true,
+        attributeFilter: ["style", "class", "hidden", "aria-hidden"],
+        subtree: false
+      });
+    }
   }
 
   function observePlayer(player) {
-    if (!player || observedPlayers.has(player)) return;
+    if (!player) return;
+    observePlayerSpeedmasters(player);
+    if (observedPlayers.has(player)) return;
     observedPlayers.add(player);
 
     state.wasAdPlaying = isAdPlaying(player);
@@ -508,24 +578,13 @@
 
     const observer = new MutationObserver(() => {
       const nowAd = isAdPlaying(player);
-      const nowSpeedmaster = isSpeedmasterActive(player);
 
       if (state.wasAdPlaying && !nowAd && settings.enabled) {
         applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 2500 });
       }
 
-      if (state.speedmasterActive && !nowSpeedmaster && !state.holdGestureActive && settings.enabled) {
-        state.speedmasterActive = false;
-        const video = getActiveVideo();
-        if (video && !nowAd && Math.abs((video.playbackRate || 1) - state.targetRate) > 0.001) {
-          applyRate(state.targetRate, { persist: false, fromUser: true, enforceMs: 1200 });
-        }
-      }
-
+      handleSpeedmasterMutation(player);
       state.wasAdPlaying = nowAd;
-      if (nowSpeedmaster) {
-        state.speedmasterActive = true;
-      }
     });
 
     observer.observe(player, {
@@ -591,9 +650,21 @@
     });
   }
 
-  function createNativePanelRoot(compact = false) {
+  function createNativePanelRoot(variant = "default") {
+    const isCompact = variant === "compact" || variant === true;
+    const isShorts = variant === "shorts";
     const root = document.createElement("div");
-    root.className = compact ? "ytns-native-root ytns-compact" : "ytns-native-root";
+    root.className = isShorts
+      ? "ytns-native-root ytns-shorts"
+      : isCompact
+        ? "ytns-native-root ytns-compact"
+        : "ytns-native-root";
+
+    if (isShorts) {
+      root.addEventListener("click", (e) => {
+        e.stopPropagation();
+      });
+    }
 
     // 1. Speed centerpiece (click to edit directly to any value)
     const displayContainer = document.createElement("div");
@@ -654,6 +725,7 @@
         closeEditor(true);
       } else if (e.key === "Escape") {
         e.preventDefault();
+        e.stopImmediatePropagation();
         closeEditor(false);
         speedBtn.focus();
       }
@@ -729,8 +801,12 @@
     sliderSection.appendChild(slider);
     sliderRow.append(decBtn, sliderSection, incBtn);
 
-    // Wheel scroll fine adjustment over display & slider row
+    // Wheel scroll fine adjustment over display & slider row (and full popover on Shorts so
+    // scrolling the wheel inside the Shorts speed popup never flips to the next Short)
     const onWheel = (e) => {
+      if (isShorts) {
+        e.stopPropagation();
+      }
       if (!settings.wheelEnabled) return;
       if (display.classList.contains("ytns-editing")) return;
       e.preventDefault();
@@ -747,8 +823,12 @@
       }
     };
 
-    displayContainer.addEventListener("wheel", onWheel, { passive: false });
-    sliderRow.addEventListener("wheel", onWheel, { passive: false });
+    if (isShorts) {
+      root.addEventListener("wheel", onWheel, { passive: false });
+    } else {
+      displayContainer.addEventListener("wheel", onWheel, { passive: false });
+      sliderRow.addEventListener("wheel", onWheel, { passive: false });
+    }
 
     // 3. Preset chips row
     const chipsRow = document.createElement("div");
@@ -877,10 +957,27 @@
       child.setAttribute("data-ytns-hidden", "true");
     }
 
-    const controller = createNativePanelRoot(false);
+    const controller = createNativePanelRoot("default");
     panelEl.appendChild(controller.root);
     upgradedPanels.add(panelEl);
     adjustPanelHeightIfWrapped(panelEl);
+  }
+
+  function upgradeShortsSpeedPanel(panelEl) {
+    if (!panelEl || !settings.enabled) return;
+    const existingRoot = panelEl.querySelector(":scope > .ytns-native-root");
+    if (existingRoot) {
+      syncPanelController(existingRoot._ytnsController, getCurrentRate());
+      return;
+    }
+
+    for (const child of Array.from(panelEl.children)) {
+      child.setAttribute("data-ytns-hidden", "true");
+    }
+
+    const controller = createNativePanelRoot("shorts");
+    panelEl.appendChild(controller.root);
+    upgradedPanels.add(panelEl);
   }
 
   function upgradeClassicSpeedSlider(sliderComp) {
@@ -896,7 +993,7 @@
       child.setAttribute("data-ytns-hidden", "true");
     }
 
-    const controller = createNativePanelRoot(true);
+    const controller = createNativePanelRoot("compact");
     sliderComp.appendChild(controller.root);
     upgradedPanels.add(sliderComp);
   }
@@ -922,7 +1019,7 @@
       child.setAttribute("data-ytns-hidden", "true");
     }
 
-    const controller = createNativePanelRoot(false);
+    const controller = createNativePanelRoot("default");
     menu.appendChild(controller.root);
     upgradedPanels.add(menu);
     adjustPanelHeightIfWrapped(menu);
@@ -960,6 +1057,27 @@
     return false;
   }
 
+  function isShortsSpeedMenuItem(item) {
+    const svgPath = item.querySelector("svg path");
+    if (svgPath) {
+      const d = svgPath.getAttribute("d") || "";
+      if (SPEED_SVG_PREFIXES.some((prefix) => d.startsWith(prefix))) {
+        return true;
+      }
+    }
+    const title = item.querySelector(".ytListItemViewModelTitle");
+    if (title && SPEED_LABEL_REGEX.test(title.textContent.trim())) {
+      return true;
+    }
+    return false;
+  }
+
+  function formatShortsMenuRate(rate, normalLabel = "Normal") {
+    const num = S.roundRate(Number(rate) || 1);
+    if (Math.abs(num - 1) < 0.005) return normalLabel;
+    return S.formatDisplayRate(num);
+  }
+
   function syncMainSettingsRow(rate) {
     if (!settings.enabled) return;
     const menus = document.querySelectorAll(".ytp-settings-menu .ytp-menuitem");
@@ -970,6 +1088,24 @@
       const formatted = S.formatMenuRate(rate, "Normal");
       if (content.textContent.trim() !== formatted) {
         content.textContent = formatted;
+      }
+    }
+
+    const sheetItems = document.querySelectorAll("yt-list-item-view-model");
+    for (const item of sheetItems) {
+      if (!isShortsSpeedMenuItem(item)) continue;
+      const trailing = item.querySelector(
+        ".ytListItemViewModelTrailingSelectionText, .ytListItemViewModelSelectionText"
+      );
+      if (!trailing) continue;
+      const currentText = trailing.textContent.trim();
+      if (!item.dataset.ytnsNormalLabel && currentText && !/\d/.test(currentText)) {
+        item.dataset.ytnsNormalLabel = currentText;
+      }
+      const normalLabel = item.dataset.ytnsNormalLabel || "Normal";
+      const formatted = formatShortsMenuRate(rate, normalLabel);
+      if (currentText !== formatted) {
+        trailing.textContent = formatted;
       }
     }
   }
@@ -990,6 +1126,7 @@
 
   function scanDom() {
     state.scanScheduled = false;
+    syncNavigationVideoId();
 
     const player = getPlayerContainer();
     if (player) observePlayer(player);
@@ -1005,6 +1142,13 @@
     const modernPanels = document.querySelectorAll(".ytp-variable-speed-panel-content");
     for (const panel of modernPanels) {
       upgradeVariableSpeedPanel(panel);
+    }
+
+    const shortsPanels = document.querySelectorAll(
+      "variable-speed-controller-view-model, .ytwVariableSpeedControllerViewModelHost"
+    );
+    for (const panel of shortsPanels) {
+      upgradeShortsSpeedPanel(panel);
     }
 
     const classicSliders = document.querySelectorAll(".ytp-speedslider-component");
@@ -1068,24 +1212,29 @@
     }
   }
 
-  function handleNavigation() {
+  function syncNavigationVideoId() {
     const nextId = getVideoIdFromUrl();
-    if (nextId !== state.currentVideoId) {
-      state.currentVideoId = nextId;
-      state.speedmasterActive = false;
-      if (settings.enabled) {
-        if (settings.rememberMode === "off") {
-          state.targetRate = 1.0;
-          clearSessionRate();
-          clearYoutubeSessionRate();
-          syncAllUI(1.0);
-        } else if (settings.rememberMode === "session" && state.targetRate !== 1.0) {
-          // Keep active session timestamp fresh while navigating within YouTube
-          writeSessionRate(state.targetRate);
-        }
-        state.enforcingUntil = Date.now() + 3000;
+    if (nextId === state.currentVideoId) return false;
+    state.currentVideoId = nextId;
+    state.speedmasterActive = false;
+    state.enforceBurstCount = 0;
+    if (settings.enabled) {
+      if (settings.rememberMode === "off") {
+        state.targetRate = 1.0;
+        clearSessionRate();
+        clearYoutubeSessionRate();
+        syncAllUI(1.0);
+      } else if (settings.rememberMode === "session" && state.targetRate !== 1.0) {
+        // Keep active session timestamp fresh while navigating within YouTube
+        writeSessionRate(state.targetRate);
       }
+      state.enforcingUntil = Date.now() + 3000;
     }
+    return true;
+  }
+
+  function handleNavigation() {
+    syncNavigationVideoId();
     scheduleScan();
     setTimeout(() => {
       if (!settings.enabled) return;
@@ -1268,10 +1417,13 @@
         if (
           e.target &&
           e.target.closest &&
-          e.target.closest(".ytp-settings-button, .ytp-panel-back-button, .ytp-menuitem")
+          e.target.closest(
+            ".ytp-settings-button, .ytp-panel-back-button, .ytp-menuitem, yt-list-item-view-model, [role='menuitem'], ytd-reel-video-renderer button, #shorts-container button"
+          )
         ) {
           scheduleScan();
           setTimeout(scheduleScan, 80);
+          setTimeout(scheduleScan, 220);
         }
       },
       true

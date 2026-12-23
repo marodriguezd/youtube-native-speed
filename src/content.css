@@ -261,6 +261,204 @@
   margin-bottom: 4px;
 }
 
+/* YouTube Shorts native contextual sheet (variable-speed-controller-view-model)
+   Lives inside ytd-popup-container outside .html5-video-player and adapts to light/dark theme */
+.ytns-native-root.ytns-shorts {
+  --ytns-fg: #0f0f0f;
+  --ytns-fg-muted: #606060;
+  --ytns-btn-bg: rgba(0, 0, 0, 0.05);
+  --ytns-btn-hover: rgba(0, 0, 0, 0.1);
+  --ytns-track-bg: rgba(0, 0, 0, 0.2);
+  --ytns-track-fill: #0f0f0f;
+  --ytns-chip-active-bg: #0f0f0f;
+  --ytns-chip-active-fg: #ffffff;
+  --ytns-chip-active-hover: #272727;
+  --ytns-input-bg: rgba(0, 0, 0, 0.08);
+  --ytns-input-border: rgba(0, 0, 0, 0.35);
+
+  min-width: 304px;
+  padding: 4px 0 2px;
+  color: var(--ytns-fg);
+  font-family: Roboto, Arial, sans-serif;
+}
+
+html[dark] .ytns-native-root.ytns-shorts,
+[dark] .ytns-native-root.ytns-shorts {
+  --ytns-fg: #f1f1f1;
+  --ytns-fg-muted: #aaaaaa;
+  --ytns-btn-bg: rgba(255, 255, 255, 0.1);
+  --ytns-btn-hover: rgba(255, 255, 255, 0.2);
+  --ytns-track-bg: rgba(255, 255, 255, 0.25);
+  --ytns-track-fill: #f1f1f1;
+  --ytns-chip-active-bg: #f1f1f1;
+  --ytns-chip-active-fg: #0f0f0f;
+  --ytns-chip-active-hover: #ffffff;
+  --ytns-input-bg: rgba(255, 255, 255, 0.14);
+  --ytns-input-border: rgba(255, 255, 255, 0.45);
+}
+
+.ytns-native-root.ytns-shorts .ytp-speed-display-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.ytns-native-root.ytns-shorts .ytns-speed-button {
+  color: var(--ytns-fg);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  padding: 3px 12px;
+  border-radius: 16px;
+}
+
+.ytns-native-root.ytns-shorts .ytns-speed-button:hover,
+.ytns-native-root.ytns-shorts .ytns-speed-button:focus-visible {
+  background-color: var(--ytns-btn-hover);
+}
+
+.ytns-native-root.ytns-shorts .ytns-speed-input {
+  color: var(--ytns-fg);
+  background: var(--ytns-input-bg);
+  border-color: var(--ytns-input-border);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  height: 30px;
+}
+
+.ytns-native-root.ytns-shorts .ytns-speed-input:focus {
+  border-color: var(--ytns-fg);
+}
+
+.ytns-native-root.ytns-shorts .ytns-mute-hint {
+  background: var(--ytns-btn-bg);
+  color: var(--ytns-fg-muted);
+}
+
+.ytns-native-root.ytns-shorts .ytp-variable-speed-panel-slider-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.ytns-native-root.ytns-shorts .ytp-variable-speed-panel-slider-container .ytp-variable-speed-panel-button {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--ytns-btn-bg);
+  color: var(--ytns-fg);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.ytns-native-root.ytns-shorts .ytp-variable-speed-panel-slider-container .ytp-variable-speed-panel-button:hover,
+.ytns-native-root.ytns-shorts .ytp-variable-speed-panel-slider-container .ytp-variable-speed-panel-button:focus-visible {
+  background-color: var(--ytns-btn-hover);
+  outline: none;
+}
+
+.ytns-native-root.ytns-shorts .ytns-slider.ytp-input-slider::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--ytns-track-fill) 0,
+    var(--ytns-track-fill) var(--yt-slider-shape-gradient-percent, 0%),
+    var(--ytns-track-bg) var(--yt-slider-shape-gradient-percent, 0%),
+    var(--ytns-track-bg) 100%
+  );
+  height: 3px;
+}
+
+.ytns-native-root.ytns-shorts .ytns-slider.ytp-input-slider::-webkit-slider-thumb {
+  background: var(--ytns-track-fill);
+  width: 18px;
+  height: 18px;
+  margin-top: -7.5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.ytns-native-root.ytns-shorts .ytns-slider.ytp-input-slider::-moz-range-track {
+  background: linear-gradient(
+    to right,
+    var(--ytns-track-fill) 0,
+    var(--ytns-track-fill) var(--yt-slider-shape-gradient-percent, 0%),
+    var(--ytns-track-bg) var(--yt-slider-shape-gradient-percent, 0%),
+    var(--ytns-track-bg) 100%
+  );
+  height: 3px;
+}
+
+.ytns-native-root.ytns-shorts .ytns-slider.ytp-input-slider::-moz-range-thumb {
+  background: var(--ytns-track-fill);
+  width: 18px;
+  height: 18px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.ytns-native-root.ytns-shorts .ytns-chips .ytp-variable-speed-panel-preset-button-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ytns-native-root.ytns-shorts .ytns-chips .ytp-variable-speed-panel-button {
+  height: 32px;
+  line-height: 32px;
+  border: none;
+  border-radius: 16px;
+  background-color: var(--ytns-btn-bg);
+  color: var(--ytns-fg);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ytns-native-root.ytns-shorts .ytns-chips .ytp-variable-speed-panel-button:hover,
+.ytns-native-root.ytns-shorts .ytns-chips .ytp-variable-speed-panel-button:focus-visible {
+  background-color: var(--ytns-btn-hover);
+  outline: none;
+}
+
+.ytns-native-root.ytns-shorts .ytns-chips .ytp-variable-speed-panel-button.ytns-chip-active {
+  background-color: var(--ytns-chip-active-bg);
+  color: var(--ytns-chip-active-fg);
+  font-weight: 700;
+}
+
+.ytns-native-root.ytns-shorts .ytns-chips .ytp-variable-speed-panel-button.ytns-chip-active:hover {
+  background-color: var(--ytns-chip-active-hover);
+}
+
+.ytns-native-root.ytns-shorts .ytp-variable-speed-panel-preset-button-label-text {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 14px;
+  color: var(--ytns-fg-muted);
+  text-align: center;
+}
+
+/* Prevent tp-yt-iron-dropdown inline max-height from clipping upgraded Shorts speed sheet */
+yt-sheet-view-model:has(.ytns-native-root.ytns-shorts) {
+  max-height: min(calc(100vh - 48px), 420px) !important;
+  height: auto !important;
+}
+
+yt-sheet-view-model:has(.ytns-native-root.ytns-shorts) .ytContextualSheetLayoutContentContainer {
+  overflow-y: visible !important;
+}
+
 /* Native-style bezel overlay when using keyboard shortcuts */
 .ytns-bezel {
   position: absolute;

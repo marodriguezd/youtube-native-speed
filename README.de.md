@@ -32,7 +32,7 @@ Die meisten Geschwindigkeitserweiterungen blenden schwebende Overlays oder zusä
 
 ## Funktionen
 
-- **Natives Panel freigeschaltet** — erweitert `.ytp-variable-speed-panel-content` und unterstützt als Fallback auch das klassische Geschwindigkeitsmenü samt Regler.
+- **Natives Panel freigeschaltet (Videos & Shorts)** — erweitert sowohl das reguläre Player-Panel (`.ytp-variable-speed-panel-content`) als auch das Kontext-Panel in YouTube Shorts (`variable-speed-controller-view-model`, passend zum hellen und dunklen Design), synchronisiert Zahnrad- und Shorts-Dreipunktmenü und unterstützt als Fallback auch das klassische Geschwindigkeitsmenü samt Regler.
 - **Direkte Zahleneingabe** — klicke auf die große Anzeige in der Mitte (`2.00x`), gib eine beliebige Geschwindigkeit ein (`2.35`, `3,5`, `6`, `10`…) und bestätige mit `Enter`; YouTube-Tastenkürzel werden während der Eingabe blockiert.
 - **Feinsteuerung** — standardmäßige `0.05x`-Schritte per Schieberegler, `−` / `+`-Tasten (mit Gedrückthalten) oder Mausrad über dem Panel.
 - **Anpassbare Presets** — standardmäßig `1,0` (*Normal*), `1,25`, `1,5`, `2,0`, `3,0`, `4,0` in einer Zeile; bis zu 8 Werte im Popup frei konfigurierbar.

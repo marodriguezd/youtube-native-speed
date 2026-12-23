@@ -32,7 +32,7 @@ La mayoría de extensiones de velocidad añaden recuadros flotantes o barras enc
 
 ## Funciones
 
-- **Panel nativo desbloqueado** — actualiza `.ytp-variable-speed-panel-content` y cubre también el menú clásico y el slider de respaldo de YouTube.
+- **Panel nativo desbloqueado (vídeos y Shorts)** — actualiza tanto el panel del reproductor estándar (`.ytp-variable-speed-panel-content`) como el panel flotante de YouTube Shorts (`variable-speed-controller-view-model`, adaptado a tema claro y oscuro), sincroniza el engranaje y el menú de 3 puntos de Shorts, y cubre también el menú clásico y el slider de respaldo de YouTube.
 - **Edición directa de cualquier velocidad** — haz clic sobre el indicador central (`2.00x`) para escribir cualquier velocidad exacta (`2.35`, `3,5`, `6`, `10`…) y pulsa `Enter`; los atajos de teclado de YouTube quedan aislados mientras escribes.
 - **Control de precisión** — paso por defecto de `0.05x` mediante slider, botones `−` / `+` (con repetición al mantener pulsado) o rueda del ratón sobre el panel.
 - **Chips rápidos personalizables** — por defecto `1,0` (*Normal*), `1,25`, `1,5`, `2,0`, `3,0`, `4,0` en una sola fila; configura hasta 8 presets desde el popup.

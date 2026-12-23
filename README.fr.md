@@ -32,7 +32,7 @@ La plupart des extensions de vitesse injectent des badges flottants ou des barre
 
 ## Fonctionnalités
 
-- **Mise à niveau du panneau natif** — débloque `.ytp-variable-speed-panel-content` et prend également en charge le menu classique et l'ancien curseur de YouTube.
+- **Mise à niveau du panneau natif (vidéos et Shorts)** — débloque à la fois le panneau du lecteur standard (`.ytp-variable-speed-panel-content`) et le panneau contextuel de YouTube Shorts (`variable-speed-controller-view-model`, adapté aux thèmes clair et sombre), synchronise la roue dentée et le menu 3 points des Shorts, et prend également en charge le menu classique et l'ancien curseur de YouTube.
 - **Saisie directe de la vitesse** — cliquez sur l'indicateur central (`2.00x`) pour saisir n'importe quelle valeur exacte (`2.35`, `3,5`, `6`, `10`…) puis appuyez sur `Entrée` ; les raccourcis clavier de YouTube sont isolés pendant la saisie.
 - **Contrôle de précision** — pas par défaut de `0.05x` via le curseur, les boutons `−` / `+` (avec répétition en maintenant appuyé) ou la molette de la souris sur le panneau.
 - **Préréglages personnalisables** — `1,0` (*Normal*), `1,25`, `1,5`, `2,0`, `3,0`, `4,0` par défaut sur une seule ligne ; jusqu'à 8 raccourcis configurables depuis la fenêtre popup.

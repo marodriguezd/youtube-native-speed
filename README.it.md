@@ -32,7 +32,7 @@ La maggior parte delle estensioni per la velocità aggiunge overlay galleggianti
 
 ## Funzionalità
 
-- **Aggiornamento del pannello nativo** — sblocca `.ytp-variable-speed-panel-content` e supporta in fallback anche il menu velocità classico e lo slider precedente di YouTube.
+- **Aggiornamento del pannello nativo (video e Shorts)** — sblocca sia il pannello del player standard (`.ytp-variable-speed-panel-content`) sia il pannello contestuale di YouTube Shorts (`variable-speed-controller-view-model`, adattato ai temi chiaro e scuro), sincronizza il menu ingranaggio e il menu a 3 puntini degli Shorts e supporta in fallback anche il menu velocità classico e lo slider precedente di YouTube.
 - **Modifica diretta inline** — fai clic sul numero centrale (`2.00x`) per digitare qualsiasi velocità esatta (`2.35`, `3,5`, `6`, `10`…) e premi `Invio`; le scorciatoie di YouTube sono isolate durante la digitazione.
 - **Controllo di precisione** — incremento predefinito di `0.05x` tramite slider, pulsanti `−` / `+` (con ripetizione tenendo premuto) o rotella del mouse sul pannello.
 - **Preset personalizzabili** — predefiniti `1,0` (*Normale*), `1,25`, `1,5`, `2,0`, `3,0`, `4,0` su una singola riga; configurabili fino a 8 pulsanti dal popup.

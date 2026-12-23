@@ -32,7 +32,7 @@ Most playback speed extensions inject floating overlays or extra toolbars on top
 
 ## Features
 
-- **Native panel upgrade** — unlocks `.ytp-variable-speed-panel-content` and falls back cleanly to YouTube's classic speed menu and slider.
+- **Native panel upgrade (Watch & Shorts)** — unlocks both the standard player panel (`.ytp-variable-speed-panel-content`) and YouTube Shorts' contextual speed sheet (`variable-speed-controller-view-model`, adapting to light/dark themes), syncs both the gear menu and Shorts' 3-dot overflow menu, and falls back cleanly to YouTube's classic speed menu and slider.
 - **Direct inline speed editing** — click the centered speed readout (`2.00x`) to type any exact rate (`2.35`, `3,5`, `6`, `10`…) and press `Enter`; YouTube's keyboard hotkeys are isolated while typing.
 - **Precision controls** — `0.05x` default step via slider, `−` / `+` buttons (with hold-to-repeat), or mouse wheel scroll over the panel.
 - **Customizable preset chips** — defaults to `1.0` (*Normal*), `1.25`, `1.5`, `2.0`, `3.0`, `4.0` in a single row; configure up to 8 presets from the toolbar popup.

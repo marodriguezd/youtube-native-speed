@@ -317,6 +317,19 @@ class MiniEl {
     return null;
   }
   querySelectorAll(selector) {
+    if (selector.includes(",")) {
+      const seen = new Set();
+      const combined = [];
+      for (const part of selector.split(",").map((s) => s.trim()).filter(Boolean)) {
+        for (const el of this.querySelectorAll(part)) {
+          if (!seen.has(el)) {
+            seen.add(el);
+            combined.push(el);
+          }
+        }
+      }
+      return combined;
+    }
     const results = [];
     if (selector.startsWith(":scope > ")) {
       const sub = selector.slice(9);
@@ -1057,9 +1070,375 @@ async function runSessionAndSpeedmasterSuite(engine) {
   assert.equal(smTab3.sessionMap.has(S.SESSION_RATE_KEY), false);
 }
 
+// 5. YouTube Shorts native popover, 3-dot menu sync, hidden player isolation & Speedmaster
+async function runShortsSuite(engine) {
+  const isGecko = engine === "gecko";
+  const docBody = new MiniEl("body");
+
+  // Hidden watch player in background (real YouTube SPA keeps #movie_player at 0x0 during Shorts)
+  const hiddenMoviePlayer = new MiniEl("div", "movie_player", "html5-video-player");
+  hiddenMoviePlayer.getBoundingClientRect = () => ({ width: 0, height: 0 });
+  const hiddenWatchVideo = new MiniEl("video", "", "video-stream html5-main-video");
+  hiddenWatchVideo.getBoundingClientRect = () => ({ width: 0, height: 0 });
+  hiddenMoviePlayer.appendChild(hiddenWatchVideo);
+
+  // Visible Shorts player
+  const shortsPlayer = new MiniEl("div", "shorts-player", "html5-video-player playing-mode");
+  shortsPlayer.getBoundingClientRect = () => ({ width: 369, height: 656 });
+  const shortsVideo = new MiniEl("video", "", "video-stream html5-main-video");
+  shortsVideo.getBoundingClientRect = () => ({ width: 369, height: 656 });
+  if (isGecko) {
+    shortsPlayer.wrappedJSObject = {
+      setPlaybackRate(rate) {
+        shortsVideo.playbackRate = Math.min(2, Math.max(0.25, rate));
+      }
+    };
+  }
+  const speedmasterOverlay = new MiniEl("div", "", "ytp-overlay ytp-speedmaster-overlay");
+  const speedmasterEdu = new MiniEl("div", "", "ytp-speedmaster-user-edu");
+  speedmasterOverlay.appendChild(speedmasterEdu);
+  shortsPlayer.append(shortsVideo, speedmasterOverlay);
+
+  // Shorts 3-dot overflow menu item (yt-list-item-view-model)
+  const overflowItem = new MiniEl("yt-list-item-view-model", "", "ytListItemViewModelHost");
+  const svg = new MiniEl("svg");
+  const pathEl = new MiniEl("path");
+  pathEl.setAttribute("d", "M12 1c1.444 0 2.875.284 4.21.837");
+  svg.appendChild(pathEl);
+  const titleSpan = new MiniEl("span", "", "ytListItemViewModelTitle");
+  titleSpan.textContent = "Velocidad de reproducción";
+  const trailingSpan = new MiniEl(
+    "span",
+    "",
+    "ytListItemViewModelSelectionText ytListItemViewModelTrailingSelectionText"
+  );
+  trailingSpan.textContent = "Normal";
+  overflowItem.append(svg, titleSpan, trailingSpan);
+
+  // Shorts native speed popover (variable-speed-controller-view-model)
+  const dropdown = new MiniEl("tp-yt-iron-dropdown");
+  const sheet = new MiniEl("yt-sheet-view-model", "", "ytSheetViewModelHost ytSheetViewModelContextual");
+  const shortsSpeedHost = new MiniEl(
+    "variable-speed-controller-view-model",
+    "",
+    "ytwVariableSpeedControllerViewModelHost"
+  );
+  const origIndicator = new MiniEl("div", "", "ytwVariableSpeedControllerViewModelSpeedIndicatorContainer");
+  const origSliderWrap = new MiniEl("div");
+  const origButtons = new MiniEl("div", "", "ytwVariableSpeedControllerViewModelButtonContainer");
+  shortsSpeedHost.append(origIndicator, origSliderWrap, origButtons);
+  sheet.appendChild(shortsSpeedHost);
+  dropdown.appendChild(sheet);
+
+  docBody.append(hiddenMoviePlayer, shortsPlayer, overflowItem, dropdown);
+
+  let speedmasterStyle = { display: "none", visibility: "visible", opacity: "1" };
+  let storageStore = { ...S.DEFAULT_SETTINGS };
+  const storageListeners = [];
+  const windowListeners = new Map();
+  let runtimeMessageListener = null;
+
+  class FakeMutationObserver {
+    constructor(cb) {
+      this.cb = cb;
+    }
+    observe(target) {
+      this.target = target;
+    }
+  }
+
+  const mockWindow = {
+    addEventListener(type, fn) {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(fn);
+    },
+    dispatchEvent(ev) {
+      for (const fn of windowListeners.get(ev.type) || []) fn(ev);
+    },
+    getComputedStyle(el) {
+      if (el === speedmasterOverlay) return speedmasterStyle;
+      return { display: "block", visibility: "visible", opacity: "1" };
+    }
+  };
+  mockWindow.top = mockWindow;
+
+  const sessionMap = new Map();
+  const mockSessionStorage = {
+    getItem(k) {
+      return sessionMap.has(k) ? sessionMap.get(k) : null;
+    },
+    setItem(k, v) {
+      sessionMap.set(k, String(v));
+    },
+    removeItem(k) {
+      sessionMap.delete(k);
+    }
+  };
+
+  const mockDoc = {
+    documentElement: { lang: "es-ES" },
+    referrer: "",
+    body: docBody,
+    createElement(tag) {
+      return new MiniEl(tag);
+    },
+    createElementNS(_ns, tag) {
+      return new MiniEl(tag);
+    },
+    getElementById(id) {
+      if (id === "shorts-player") return shortsPlayer;
+      if (id === "movie_player") return hiddenMoviePlayer;
+      return null;
+    },
+    querySelector(sel) {
+      return docBody.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return docBody.querySelectorAll(sel);
+    },
+    addEventListener() {}
+  };
+
+  function emitStorageSet(data) {
+    const changes = {};
+    for (const [k, v] of Object.entries(data)) {
+      if (storageStore[k] !== v) {
+        changes[k] = { oldValue: storageStore[k], newValue: v };
+        storageStore[k] = v;
+      }
+    }
+    for (const fn of storageListeners) fn(changes, "local");
+  }
+
+  const extNamespace = isGecko
+    ? {
+        browser: {
+          storage: {
+            local: {
+              async get(defaults) {
+                return { ...defaults, ...storageStore };
+              },
+              async set(data) {
+                emitStorageSet(data);
+              }
+            },
+            onChanged: {
+              addListener(fn) {
+                storageListeners.push(fn);
+              }
+            }
+          },
+          runtime: {
+            onMessage: {
+              addListener(fn) {
+                runtimeMessageListener = fn;
+              }
+            }
+          }
+        }
+      }
+    : {
+        chrome: {
+          storage: {
+            local: {
+              get(defaults, cb) {
+                const res = { ...defaults, ...storageStore };
+                if (cb) cb(res);
+                return Promise.resolve(res);
+              },
+              set(data, cb) {
+                emitStorageSet(data);
+                if (cb) cb();
+                return Promise.resolve();
+              }
+            },
+            onChanged: {
+              addListener(fn) {
+                storageListeners.push(fn);
+              }
+            }
+          },
+          runtime: {
+            lastError: null,
+            onMessage: {
+              addListener(fn) {
+                runtimeMessageListener = fn;
+              }
+            }
+          }
+        }
+      };
+
+  const mockLocation = {
+    href: "https://www.youtube.com/shorts/SHORT_ONE",
+    pathname: "/shorts/SHORT_ONE",
+    search: ""
+  };
+
+  const sandbox = {
+    globalThis: {},
+    Date,
+    window: mockWindow,
+    document: mockDoc,
+    sessionStorage: mockSessionStorage,
+    performance: {
+      getEntriesByType(type) {
+        return type === "navigation" ? [{ type: "navigate" }] : [];
+      }
+    },
+    navigator: {
+      language: "es-ES",
+      userAgent: isGecko
+        ? "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+        : "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+    },
+    location: mockLocation,
+    URL,
+    MutationObserver: FakeMutationObserver,
+    requestAnimationFrame: (fn) => fn(),
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    ...extNamespace
+  };
+  sandbox.globalThis = sandbox;
+
+  vm.runInNewContext(sharedSrc, sandbox);
+  vm.runInNewContext(contentSrc, sandbox);
+  await new Promise((r) => setTimeout(r, 20));
+
+  // 1. Shorts native popover upgraded cleanly
+  assert.equal(origIndicator.getAttribute("data-ytns-hidden"), "true");
+  assert.equal(origSliderWrap.getAttribute("data-ytns-hidden"), "true");
+  assert.equal(origButtons.getAttribute("data-ytns-hidden"), "true");
+  const shortsRoot = shortsSpeedHost.querySelector(":scope > .ytns-native-root");
+  assert.ok(shortsRoot, `[${engine}] Shorts speed host should receive upgraded .ytns-native-root`);
+  assert.ok(shortsRoot.classList.contains("ytns-shorts"), `[${engine}] Shorts panel should carry .ytns-shorts class`);
+
+  // 2. Clicking 3x preset updates #shorts-player video, NOT hidden #movie_player, and syncs 3-dot menu
+  const chipButtons = shortsRoot.querySelectorAll("button[data-ytns-rate]");
+  assert.equal(chipButtons.length, 6);
+  chipButtons.find((b) => b.dataset.ytnsRate === "3").dispatchEvent({ type: "click" });
+  assert.equal(shortsVideo.playbackRate, 3);
+  assert.equal(hiddenWatchVideo.playbackRate, 1);
+  assert.equal(trailingSpan.textContent, "3.00x", `[${engine}] Shorts 3-dot menu trailing text must show 3.00x`);
+
+  // 3. Anti-clamp on Shorts video
+  shortsVideo.playbackRate = 2;
+  shortsVideo.dispatchEvent({ type: "ratechange" });
+  assert.equal(shortsVideo.playbackRate, 3, `[${engine}] Shorts anti-clamp must restore 3x`);
+
+  // 4. Inline typing 5.25 on Shorts panel
+  const speedBtn = shortsRoot.querySelector(".ytns-speed-button");
+  const speedInput = shortsRoot.querySelector(".ytns-speed-input");
+  const slider = shortsRoot.querySelector(".ytns-slider");
+  const muteHint = shortsRoot.querySelector(".ytns-mute-hint");
+  speedBtn.dispatchEvent({ type: "click" });
+  speedInput.value = "5,25";
+  speedInput.dispatchEvent({ type: "keydown", key: "Enter" });
+  assert.equal(shortsVideo.playbackRate, 5.25);
+  assert.equal(slider.max, "5.25");
+  assert.equal(muteHint.classList.contains("ytns-visible"), isGecko);
+  assert.equal(trailingSpan.textContent, "5.25x");
+
+  // 5. Wheel over Shorts popover adjusts rate and stops propagation/default so it won't scroll to next Short
+  let wheelPrevented = false;
+  let wheelStopped = false;
+  shortsRoot.dispatchEvent({
+    type: "wheel",
+    deltaY: 100,
+    deltaX: 0,
+    preventDefault() {
+      wheelPrevented = true;
+    },
+    stopPropagation() {
+      wheelStopped = true;
+    }
+  });
+  assert.equal(wheelPrevented, true);
+  assert.equal(wheelStopped, true);
+  assert.equal(shortsVideo.playbackRate, 5.2);
+
+  // Wheel up within maxSpeed range steps up by 0.05
+  chipButtons.find((b) => b.dataset.ytnsRate === "2").dispatchEvent({ type: "click" });
+  shortsRoot.dispatchEvent({
+    type: "wheel",
+    deltaY: -100,
+    deltaX: 0,
+    preventDefault() {},
+    stopPropagation() {}
+  });
+  assert.equal(shortsVideo.playbackRate, 2.05);
+
+  // 6. Shortcuts Shift + > on Shorts display bezel inside #shorts-player
+  chipButtons.find((b) => b.dataset.ytnsRate === "2").dispatchEvent({ type: "click" });
+  mockWindow.dispatchEvent({
+    type: "keydown",
+    shiftKey: true,
+    code: "Period",
+    key: ">",
+    target: docBody,
+    preventDefault() {},
+    stopImmediatePropagation() {}
+  });
+  assert.equal(shortsVideo.playbackRate, 2.25);
+  assert.equal(shortsPlayer.querySelector(":scope > .ytns-bezel")?.textContent, "2.25x");
+
+  // 7. Hidden #movie_player ratechange must NOT hijack active Short rate
+  hiddenWatchVideo.playbackRate = 1.0;
+  hiddenWatchVideo.dispatchEvent({ type: "ratechange" });
+  assert.equal(shortsVideo.playbackRate, 2.25);
+
+  // 8. Switching to next Short (same video element, YouTube resets rate to 1) keeps 2.25x in session mode
+  mockLocation.href = "https://www.youtube.com/shorts/SHORT_TWO";
+  mockLocation.pathname = "/shorts/SHORT_TWO";
+  shortsVideo.playbackRate = 1.0;
+  mockWindow.dispatchEvent({ type: "yt-navigate-finish" });
+  shortsVideo.dispatchEvent({ type: "loadedmetadata" });
+  assert.equal(shortsVideo.playbackRate, 2.25, `[${engine}] Next Short in session mode must keep 2.25x`);
+
+  // 9. Modern Speedmaster (.ytp-speedmaster-overlay) on Shorts does not hijack targetRate
+  mockWindow.dispatchEvent({ type: "pointerdown", button: 0, target: shortsVideo });
+  speedmasterStyle = { display: "block", visibility: "visible", opacity: "1" };
+  shortsVideo.playbackRate = 2.0;
+  shortsVideo.dispatchEvent({ type: "ratechange" });
+  let reply = null;
+  runtimeMessageListener({ type: "YTNS_GET_STATE" }, null, (r) => {
+    reply = r;
+  });
+  assert.equal(reply.rate, 2.25, `[${engine}] Shorts Speedmaster hold must keep targetRate 2.25x`);
+  speedmasterStyle = { display: "none", visibility: "visible", opacity: "1" };
+  mockWindow.dispatchEvent({ type: "pointerup", button: 0, target: shortsVideo });
+  await new Promise((r) => setTimeout(r, 140));
+  assert.equal(shortsVideo.playbackRate, 2.25, `[${engine}] Releasing Shorts Speedmaster must restore 2.25x`);
+
+  // 10. Returning to 1x restores localized "Normal" label in Shorts 3-dot menu
+  chipButtons.find((b) => b.dataset.ytnsRate === "1").dispatchEvent({ type: "click" });
+  assert.equal(shortsVideo.playbackRate, 1);
+  assert.equal(trailingSpan.textContent, "Normal");
+
+  // 11. rememberMode "off" resets to 1x when swiping to next Short (even via loadedmetadata alone)
+  emitStorageSet({ rememberMode: "off" });
+  chipButtons.find((b) => b.dataset.ytnsRate === "1.5").dispatchEvent({ type: "click" });
+  assert.equal(shortsVideo.playbackRate, 1.5);
+  mockLocation.href = "https://www.youtube.com/shorts/SHORT_THREE";
+  mockLocation.pathname = "/shorts/SHORT_THREE";
+  shortsVideo.dispatchEvent({ type: "loadedmetadata" });
+  assert.equal(shortsVideo.playbackRate, 1.0, `[${engine}] Off mode must reset Short to 1x on navigation`);
+
+  // 12. Disabling extension restores original Shorts speed popover
+  emitStorageSet({ enabled: false });
+  assert.equal(shortsSpeedHost.querySelector(":scope > .ytns-native-root"), null);
+  assert.equal(origIndicator.getAttribute("data-ytns-hidden"), null);
+  assert.equal(origButtons.getAttribute("data-ytns-hidden"), null);
+}
+
 await runDomSuite("gecko");
 await runDomSuite("chromium");
 await runSessionAndSpeedmasterSuite("gecko");
 await runSessionAndSpeedmasterSuite("chromium");
+await runShortsSuite("gecko");
+await runShortsSuite("chromium");
 
-console.log("ALL TESTS PASSED (Gecko + Chromium, incl. Session & Speedmaster)!");
+console.log("ALL TESTS PASSED (Gecko + Chromium, incl. Session, Speedmaster & Shorts)!");
